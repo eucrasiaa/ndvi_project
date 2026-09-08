@@ -4,3 +4,4 @@
 *.tiff
 *.exe
 obj/
+tiffs/
