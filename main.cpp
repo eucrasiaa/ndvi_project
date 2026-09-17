@@ -11,9 +11,28 @@
 #include <memory>
 
 
+
+
+
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_surface.h>
 #include <SDL2/SDL_video.h>
+
+#include <iostream>
+#include <filesystem>
+#include <ranges>
+#include <vector>
+#include <map>
+namespace fs = std::filesystem;
+
+
+struct SDataGroup {
+  std::string date;
+  fs::path b04Path;
+  fs::path b08Path;
+  fs::path colorPath;
+};
+
 
 inline constexpr float EPSILON = 1e-5f;
 inline constexpr bool isZeroApprox(float s) {
@@ -120,6 +139,9 @@ void processEvent(const SDL_Event& event, bool& run) {
       GRADIANT_BAR = std::max(GRADIANT_BAR-scalar,0.0f); 
       visualUpdate();
     }
+    if(scancode == SDL_SCANCODE_ESCAPE){
+      run=false;
+    }
   }
   if(event.type == SDL_QUIT){
     run = false;
@@ -129,9 +151,80 @@ void processEvent(const SDL_Event& event, bool& run) {
 int main(int argc, char* argv[]) {
   GDALAllRegister();
 
-  const char* b4TiffPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_B04_(Raw).tiff";
-  const char* b8TiffPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_B08_(Raw).tiff";
-  const char* trueColorPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_True_color.tiff";
+  fs::path root_path = ".";
+  auto dirView = std::views::all(fs::recursive_directory_iterator(root_path));
+
+  // std::vector<fs::directory_entry> tiffs;
+
+  std::map<std::string, SDataGroup> groupedData;
+  try {
+    for (const fs::directory_entry& entry : dirView) {
+      if (!entry.is_regular_file() || entry.path().extension() != ".tiff") {
+        continue;
+      }
+      if (entry.is_symlink()) continue;
+      fs::path workingPath = entry.path();
+      std::string date_dir = workingPath.parent_path().filename().string();
+      std::string filename = workingPath.filename().string();
+
+
+      if (!groupedData.contains(date_dir)) { 
+        groupedData[date_dir] = SDataGroup{ .date = date_dir };
+      }
+      if (filename.find("B04") != std::string::npos) {
+        groupedData[date_dir].b04Path = workingPath;
+      } 
+      else if (filename.find("B08") != std::string::npos) {
+        groupedData[date_dir].b08Path = workingPath;
+      }
+      else if (filename.find("True_color") != std::string::npos) {
+        groupedData[date_dir].colorPath = workingPath;
+      }
+
+      // if(entry.is_regular_file()) {
+      //   if(entry.path().extension() == ".tiff"){
+      //     tiffs.push_back(entry);
+      //   }
+      // }
+    }
+  } catch (const fs::filesystem_error& e) {
+    fputs("Major Filesystem walk error! ",stderr);
+    fputs(e.what(),stderr); 
+    fputs("\n",stderr);
+  }
+  
+   std::vector<SDataGroup> datasets;
+    for (auto& [date, group] : groupedData) {
+        datasets.push_back(group);
+    }
+
+    if (datasets.empty()) {
+        fputs("No TIFFs found.\n",stderr);
+        return 0;
+    }
+
+reboot:
+  for (size_t i = 0; i < datasets.size(); ++i) {
+    std::cout << (i + 1) << ") Date: " << datasets[i].date << "\n";
+  }
+
+  int choice = 0;
+  SDataGroup selected; 
+  std::cout << "\nPick a num (1-" << datasets.size() << "): ";
+  if (std::cin >> choice && choice >= 1 && choice <= static_cast<int>(datasets.size())) {
+    selected = datasets[choice - 1];
+  } else {
+    fputs("\nInvalid choice. Exiting application.\n",stderr);
+  }
+
+
+  const char* b4TiffPath = selected.b04Path.c_str();
+  const char* b8TiffPath = selected.b08Path.c_str();// "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_B08_(Raw).tiff";
+  // const char* trueColorPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_True_color.tiff";
+
+  // const char* b4TiffPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_B04_(Raw).tiff";
+  // const char* b8TiffPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_B08_(Raw).tiff";
+  // const char* trueColorPath = "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_True_color.tiff";
   const char* outPath = "result.tiff";
 
   sGDALDataset b4Dataset(static_cast<GDALDataset*>(GDALOpen(b4TiffPath, GA_ReadOnly)));
@@ -289,7 +382,10 @@ int main(int argc, char* argv[]) {
 
     SDL_Delay(16);  
   }
+  
+  SDL_DestroyWindow(window);
 
+  goto reboot;
 cleanup:
   SDL_DestroyWindow(window);
   SDL_Quit();

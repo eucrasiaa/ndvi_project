@@ -13,7 +13,7 @@ struct SDataGroup {
   fs::path colorPath;
 };
 
-int main() {
+int maian() {
   fs::path root_path = ".";
   auto dirView = std::views::all(fs::recursive_directory_iterator(root_path));
 
@@ -69,6 +69,13 @@ int main() {
     std::cout << (i + 1) << ") Date: " << datasets[i].date << "\n";
   }
 
+  int choice = 0;
+  std::cout << "\nPick a num (1-" << datasets.size() << "): ";
+  if (std::cin >> choice && choice >= 1 && choice <= static_cast<int>(datasets.size())) {
+    const auto& selected = datasets[choice - 1];
+  } else {
+    fputs("\nInvalid choice. Exiting application.\n",stderr);
+  }
   // std::cout << " currentl loaded Dataset";
   // for (const auto& [date, group] : groupedData) {
   //   std::cout << "Date: " << date << "\n";
