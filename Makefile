@@ -1,7 +1,7 @@
 # make -j$(nproc)
 CXX  :=clang++ 
 #CXX := g++
-TARGET   := out.exe
+TARGET   := out
 CXXFLAGS := -std=c++23 -Wall #-Wextra # -Wpedantic
 
 CXXFLAGS += -MMD -MP #preprocessor tracking 
@@ -16,8 +16,8 @@ DEPS     := $(OBJS:.o=.d)
  
 
 #gdal shit
-INCLUDES += -Iinclude -I/ucrt64/include/gdal
-LDFLAGS  += -L/ucrt64/lib -lgdal
+INCLUDES += -Iinclude -I/ucrt64/include/gdal -I/usr/include/gdal
+LDFLAGS  += -L/ucrt64/lib -L/usr/lib -lgdal
 
 
 #sdl2
@@ -40,9 +40,6 @@ LDFLAGS += `sdl2-config --libs` -mconsole -g
 # .DEFAULT_GOAL := optimize 
 # .DEFAULT_GOAL := release
 debug: CXXFLAGS += -g -O0 
-#samply / advanced debug stuff: clang only!!!!
-#debug: CXXFLAGS += -gcodeview
-#debug: LDFLAGS += -Wl,-pdb=mainOut.pdb -fuse-ld=lld
 debug: $(TARGET)
 
 optimize: CXXFLAGS += -g -O2 -flto -march=native 
