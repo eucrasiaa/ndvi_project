@@ -1,0 +1,14 @@
+#mainContainer {
+  
+}
+#map{
+   height: 500px;
+}
+
+#controls{
+  margin: 15px 0;
+  #dateRange{
+    width: 250px; 
+    padding: 5px;
+  }
+}

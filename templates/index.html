@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>will gis proof of go</title>
+    <script src="https://unpkg.com/htmx.org@1.9.12" integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2" crossorigin="anonymous"></script>
+    <!-- leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- geoman -->
+    <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.css" />
+    <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@latest/dist/leaflet-geoman.js"></script>
+
+    <link rel="stylesheet" href="/templates/wstyle.css"/>
+
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  </head>
+  <body>
+
+    <form id="gisForm" hx-post="/api/submit-gis" hx-target="#result" hx-swap="innerHTML">
+      <div id='mainContainer'>
+        <div id="map"></div>
+        
+        <!-- Date Range Control Panel -->
+        <div id="controls" style="margin: 15px 0;">
+          <label for="dateRange">Select Date Range (Max 365 days):</label>
+          <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly>
+        </div>
+        <input type="hidden" id="geoJsonInput" name="geometry">
+        <div id="submit"> 
+          <button type="submit">Submit!</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="result"></div> 
+
+    <script src="/templates/mapscript.js" defer></script>
+
+  </body>
+</html>
