@@ -1,0 +1,6 @@
+# One HLS v2.0 granule base per line (same MGRS tile, one year). Blank lines and # are ignored.
+# The file suffixes (.B04.tif, .B8A.tif, .Fmask.tif ...) are added automatically, and the
+# band names are chosen from the sensor in the name (S30 = Sentinel-2, L30 = Landsat).
+# https:// URLs get /vsicurl/ added automatically. Local paths work too.
+https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18STJ.2022153T155831.v2.0/HLS.S30.T18STJ.2022153T155831.v2.0
+# https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSL30.020/HLS.L30.T18STJ.2022XXXTXXXXXX.v2.0/HLS.L30.T18STJ.2022XXXTXXXXXX.v2.0
