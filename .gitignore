@@ -6,6 +6,7 @@
 obj/
 tiffs/
 
+webPoC/*.txt
 # compiled binaries
 /out
 /file
