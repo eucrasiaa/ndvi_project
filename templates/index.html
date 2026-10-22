@@ -24,11 +24,14 @@
       <div id='mainContainer'>
         <div id="map"></div>
         
+
+       <label for="dateRange">Pick Year:</label>
+       <input type="text" id="dateRange" name="date_range" placeholder="Select year" readonly>
         <!-- Date Range Control Panel -->
-        <div id="controls" style="margin: 15px 0;">
-          <label for="dateRange">Select Date Range (Max 365 days):</label>
-          <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly>
-        </div>
+        <!-- <div id="controls" style="margin: 15px 0;"> -->
+        <!--   <label for="dateRange">Select Date Range (Max 365 days):</label> -->
+        <!--   <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly> -->
+        <!-- </div> -->
         <input type="hidden" id="geoJsonInput" name="geometry">
         <div id="submit"> 
           <button type="submit">Submit!</button>

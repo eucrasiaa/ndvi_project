@@ -1,0 +1,6 @@
+github.com/golang/geo v0.0.0-20180826223333-635502111454 h1:UiKw4ZsXdOM6qRj2nP54DJY6Mp3Vd+aSu1OhPvPR+94=
+github.com/golang/geo v0.0.0-20180826223333-635502111454/go.mod h1:vgWZ7cu0fq0KY3PpEHsocXOWJpRtkcbKemU4IUw0M60=
+github.com/golang/geo v0.0.0-20261021144436-921eef1d52d5 h1:Vk1KrY/0xBJPwi3X2n9+p6cLPYYpIczHrCrz7Aoj5g8=
+github.com/golang/geo v0.0.0-20261021144436-921eef1d52d5/go.mod h1:Mymr9kRGDc64JPr03TSZmuIBODZ3KyswLzm1xL0HFA8=
+github.com/tzneal/coordconv v0.1.2 h1:/NHhypAezdfJDxkkZkvUKG/2j8AREmNwcwcsJ+AjbaI=
+github.com/tzneal/coordconv v0.1.2/go.mod h1:Do+bbQ+Atbh2PwYWDwFEIJfTIIFShEzIQBt9oRIdTFc=

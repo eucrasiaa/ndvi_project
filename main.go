@@ -1,12 +1,20 @@
 package main
 
+//https://pkg.go.dev/github.com/tzneal/coordconv#section-readme
+
 import (
 	"fmt"
 	"html/template"
 	"net/http" 
 	"encoding/json"
-	"strings"
-	"time"
+	"log"
+	"strconv"
+	"os"
+	"os/exec"
+	"sync"
+	// "://github.com" 
+	"github.com/golang/geo/s2"
+	"github.com/tzneal/coordconv"
 )
 type Geometry struct {
 	Type        string        `json:"type"`
@@ -16,7 +24,6 @@ type Geometry struct {
 //     fmt.Println("hiya, will!")
 // }
 var templates = template.Must(template.ParseFiles("templates/index.html"))
-
 func main() {
 
 	fs := http.FileServer(http.Dir("templates"))
@@ -49,32 +56,60 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	geometryJson := r.FormValue("geometry")
-	dateRangeStr := r.FormValue("date_range")
-
+	dateStr := r.FormValue("date_range")
+	date, err := strconv.Atoi(dateStr)
 	var geo Geometry
 	if err := json.Unmarshal([]byte(geometryJson), &geo); err != nil {
 		http.Error(w, "Invalid geometry JSON structure", http.StatusBadRequest)
 		return
 	}
-
-	dates := strings.Split(dateRangeStr, " to ")
-	if len(dates) != 2 {
-		http.Error(w, "Invalid date range format. Expected 'YYYY-MM-DD to YYYY-MM-DD'", http.StatusBadRequest)
-		return
+	for _,item := range geo.Coordinates{
+		fmt.Println(item);
 	}
-
-	const layout = "2006-01-02"
-	startDate, errStart := time.Parse(layout, strings.TrimSpace(dates[0]))
-	endDate, errEnd := time.Parse(layout, strings.TrimSpace(dates[1]))
-
-	if errStart != nil || errEnd != nil {
-		http.Error(w, "Error parsing date strings into timestamps", http.StatusBadRequest)
-		return
+	for _, ring := range geo.Coordinates {
+		for _, point := range ring {
+			if len(point) < 2 {
+				continue
+			}
+			lng := point[0]
+			lat := point[1]
+			latLng := s2.LatLngFromDegrees(lat, lng)
+			mgrsCode, err := coordconv.DefaultMGRSConverter.ConvertFromGeodetic(latLng, 5)
+			if err != nil {
+				log.Printf("Failed to convert coordinates [%f, %f]: %v", lng, lat, err)
+				continue
+			}
+			fmt.Printf("Lng/Lat: [%f, %f] -> MGRS: %s,  \tTrim: %s\n", lng, lat, mgrsCode, mgrsCode[0:5])
+		}
 	}
-
 	fmt.Printf("polygon with %d coordinate points\n", len(geo.Coordinates[0]))
-	fmt.Printf("Date pass: %s -> %s\n", startDate.Format(layout), endDate.Format(layout))
+	fmt.Printf("Date pass: %d\n", date)
 
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Data successfully parsed"))
+	w.Write([]byte("Data successfully parsed!!!  "))
+
+	urls := fromYear(date)
+
+
+	var wg sync.WaitGroup
+
+	for _, cmdStr := range urls {
+		wg.Add(1)
+		go func(c string) {
+			defer wg.Done()
+			
+			cmd := exec.Command("./vsdiurl", c)
+			cmd.Env = os.Environ() 
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+    		log.Printf("error on %s: %v | Details: %s", c, err, string(out))
+				return
+			}
+			log.Printf("output: %s", string(out))
+		}(cmdStr) // <--- Pass the loop variable here
+	}
+
+	wg.Wait() // Blocks until all goroutines call Done()
+	log.Println("All commands finished. Ready for next run.")
 }
+

@@ -1,4 +1,6 @@
 
+
+let boxBox;
   const map = L.map('map').setView([39.2904, -76.6122], 13); 
   // <!-- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {    attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map); -->
   //
@@ -51,6 +53,7 @@ map.on('pm:create', (e) => {
   currentLayer = e.layer;
 
   const geoJsonData = e.layer.toGeoJSON();
+  boxBox = geoJsonData.geometry;
   console.log('Shape drawn!', geoJsonData);
   document.getElementById('geoJsonInput').value = JSON.stringify(geoJsonData.geometry);
 });
@@ -65,8 +68,8 @@ const allowedMinDate = "2010-01-01";
 const allowedMaxDate = "2026-05-01";
 
 flatpickr("#dateRange", {
-  mode: "range",
-  dateFormat: "Y-m-d",
+  // mode: "range",
+  dateFormat: "Y",
   minDate: allowedMinDate,
   maxDate: allowedMaxDate,
   onChange: function(selectedDates, dateStr, instance) {
@@ -74,11 +77,28 @@ flatpickr("#dateRange", {
       const startTime = selectedDates[0].getTime();
       const endTime = selectedDates[1].getTime();
       const diffDays = Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24));
-      
       if (diffDays > 365) {
         alert("The maximum allowed date range is 365 days. Please select a shorter range.");
-        instance.clear(); // Wipe selection if they violate the constraint
+        instance.clear(); 
       }
     }
   }
 });
+// flatpickr("#dateRange", {
+//   mode: "range",
+//   dateFormat: "Y-m-d",
+//   minDate: allowedMinDate,
+//   maxDate: allowedMaxDate,
+//   onChange: function(selectedDates, dateStr, instance) {
+//     if (selectedDates.length === 2) {
+//       const startTime = selectedDates[0].getTime();
+//       const endTime = selectedDates[1].getTime();
+//       const diffDays = Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24));
+//
+//       if (diffDays > 365) {
+//         alert("The maximum allowed date range is 365 days. :(");
+//         instance.clear();
+//       }
+//     }
+//   }
+// });
