@@ -1,3 +1,4 @@
+//clang++ -std=c++23 -Wall -g $(sdl2-config --cflags) -Iinclude -I/usr/include/gdal vsicurl_via_url.cpp -o vsdiurl -lgdal -lSDL2
 #include <iostream>
 #include <string_view>
 #include <vector>

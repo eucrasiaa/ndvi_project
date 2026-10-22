@@ -1,4 +1,5 @@
 // clang++  -std=c++23 -Wall -g  -Iinclude -I/usr/include/gdal vsicurl.cpp -o vsicurl -lgdal
+// clang++ -std=c++23 -Wall -g $(sdl2-config --cflags) -Iinclude -I/usr/include/gdal vsicurl.cpp -o vsicurl -lgdal -lSDL2 && ./vsicurl
 
 #include <iostream>
 #include <string_view>
@@ -26,8 +27,51 @@ SDL_Surface* screenSurface;
 int width = 1500; 
 int height = 1500;
 int scale = 1;
+int max_x;
+int max_y;
 
+
+int nXOff;
+int nYOff;
 std::vector<SDL_Color> bufRGB;
+
+void compScreen(int xoff, int yoff,  const std::vector<std::vector<int16_t>>& bandBuffers){
+
+  float maxReflectance = 3000.0f; 
+  for (int y = 0; y < height; ++y) {
+    for (int x = 0; x < width; ++x) {
+      int destIdx = y * width + x;
+
+      int srcX = x + xoff;
+      int srcY = y + yoff;
+      int srcIdx = srcY * max_x + srcX;
+      if (srcX < 0 || srcX >= max_x || srcY < 0 || srcY >= max_y) {
+        bufRGB[destIdx] = SDL_Color{0, 0, 0, 255};
+        continue;
+      }
+      // int srcIdx = destIdx; 
+      //   //  int srcIdx = (y + nYOff) * max_x + (x + nXOff);
+
+
+      if (bandBuffers[0][srcIdx] == -9999 || 
+          bandBuffers[1][srcIdx] == -9999 || 
+          bandBuffers[2][srcIdx] == -9999) {
+        bufRGB[destIdx] = SDL_Color{0, 0, 0, 255};
+        continue;
+      }
+      float r = (std::max(0.0f, static_cast<float>(bandBuffers[0][srcIdx])) / maxReflectance) * 255.0f;
+      float g = (std::max(0.0f, static_cast<float>(bandBuffers[1][srcIdx])) / maxReflectance) * 255.0f;
+      float b = (std::max(0.0f, static_cast<float>(bandBuffers[2][srcIdx])) / maxReflectance) * 255.0f;
+      bufRGB[destIdx] = SDL_Color{
+        static_cast<uint8_t>(std::clamp(r, 0.0f, 255.0f)),
+          static_cast<uint8_t>(std::clamp(g, 0.0f, 255.0f)),
+          static_cast<uint8_t>(std::clamp(b, 0.0f, 255.0f)),
+          255
+      };
+    }
+  }
+}
+
 void visualUpdate(){
 
   if(window == nullptr || screenSurface == nullptr){
@@ -65,6 +109,9 @@ void visualUpdate(){
 int main (int argc, char *argv[]) {
   GDALAllRegister();
 
+  int currentXOff = 0; 
+  int currentYOff = 0;
+
   bool isRemote=false;
 
   // std::string pszRemoteURL_BASE = "/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T30UXD.2022026T111331.v2.0/HLS.S30.T30UXD.2022026T111331.v2.0."; 
@@ -75,7 +122,7 @@ int main (int argc, char *argv[]) {
 
 
   // snow heavy
- // std::string pszRemoteURL_BASE = vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18STJ.2022008T160639.v2.0/HLS.S30.T18STJ.2022008T160639.v2.0.";
+  // std::string pszRemoteURL_BASE = vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18STJ.2022008T160639.v2.0/HLS.S30.T18STJ.2022008T160639.v2.0.";
 
 
   fs::path cacheDir = "./d_cache";
@@ -90,7 +137,7 @@ int main (int argc, char *argv[]) {
     size_t lastSlash = pszRemoteURL_BASE.find_last_of('/');
     std::string baseName = pszRemoteURL_BASE.substr(lastSlash + 1);
     std::string cacheFileName = baseName + suffix + ".tif";
-    
+
     fs::path localFile = cacheDir / cacheFileName;
 
     std::string activeFilename;
@@ -157,6 +204,19 @@ int main (int argc, char *argv[]) {
     std::print("\t- Size: {} x {}\n", poDS->GetRasterXSize(), poDS->GetRasterYSize());
     std::print("\t- Bands: {}\n", poDS->GetRasterCount()); 
 
+
+    max_x = poDS->GetRasterXSize();
+    max_y = poDS->GetRasterYSize();
+    if (b == 0) {
+      currentXOff = std::clamp((max_x / 2) - (width / 2), 0, max_x - width);
+      currentYOff = std::clamp((max_y / 2) - (height / 2), 0, max_y - height);
+    }
+
+    // bandBuffers[b].resize(max_x * max_y);
+    //
+
+    nXOff = std::clamp((max_x / 2) - (width / 2), 0, max_x - width);
+    nYOff = std::clamp((max_y / 2) - (height / 2), 0, max_y - height);
     for (const auto& gtf : adfGeoTransform){
       std::print("\t{:f}\n", gtf);
     }
@@ -167,33 +227,41 @@ int main (int argc, char *argv[]) {
         std::print("  - Coordinate System: {}\n", pszName);
       }
     }
-    bandBuffers[b].resize(width * height);
-    CPLErr err = poBand->RasterIO(GF_Read, nXOff, nYOff, width, height, bandBuffers[b].data(), width, height, GDT_Int16, 0, 0);
+    // bandBuffers[b].resize(width * height);
+
+    bandBuffers[b].resize(max_x * max_y);
+    CPLErr err = poBand->RasterIO(GF_Read, 0, 0, max_x, max_y, bandBuffers[b].data(), max_x, max_y, GDT_Int16, 0, 0);
+    // CPLErr err = poBand->RasterIO(GF_Read, nXOff, nYOff, width, height, bandBuffers[b].data(), width, height, GDT_Int16, 0, 0);
     GDALClose(hDS);
     if (err != CE_None) {
       std::print(stderr, "Failed to read band raster data for {}\n", suffix);
       return 1;
     }
   }
+
+
   bufRGB.resize(width * height);
+  compScreen(currentXOff, currentYOff, bandBuffers);
+  // bufRGB.resize(width * height);
   float maxReflectance = 3000.0f; 
-  for (int i = 0; i < width * height; ++i) {
-    if (bandBuffers[0][i] == -9999 || bandBuffers[1][i] == -9999 || bandBuffers[2][i] == -9999) {
-      bufRGB[i] = SDL_Color{0, 0, 0, 255}; 
-      continue;
-    }
-
-    float r = (std::max(0.0f, static_cast<float>(bandBuffers[0][i])) / maxReflectance) * 255.0f;
-    float g = (std::max(0.0f, static_cast<float>(bandBuffers[1][i])) / maxReflectance) * 255.0f;
-    float b = (std::max(0.0f, static_cast<float>(bandBuffers[2][i])) / maxReflectance) * 255.0f;
-
-    bufRGB[i] = SDL_Color{
-      static_cast<uint8_t>(std::clamp(r, 0.0f, 255.0f)),
-      static_cast<uint8_t>(std::clamp(g, 0.0f, 255.0f)),
-      static_cast<uint8_t>(std::clamp(b, 0.0f, 255.0f)),
-      255
-    };
-  }
+  compScreen(0, 0, bandBuffers);
+  // for (int i = 0; i < width * height; ++i) {
+  //   if (bandBuffers[0][i] == -9999 || bandBuffers[1][i] == -9999 || bandBuffers[2][i] == -9999) {
+  //     bufRGB[i] = SDL_Color{0, 0, 0, 255}; 
+  //     continue;
+  //   }
+  //
+  //   float r = (std::max(0.0f, static_cast<float>(bandBuffers[0][i])) / maxReflectance) * 255.0f;
+  //   float g = (std::max(0.0f, static_cast<float>(bandBuffers[1][i])) / maxReflectance) * 255.0f;
+  //   float b = (std::max(0.0f, static_cast<float>(bandBuffers[2][i])) / maxReflectance) * 255.0f;
+  //
+  //   bufRGB[i] = SDL_Color{
+  //     static_cast<uint8_t>(std::clamp(r, 0.0f, 255.0f)),
+  //     static_cast<uint8_t>(std::clamp(g, 0.0f, 255.0f)),
+  //     static_cast<uint8_t>(std::clamp(b, 0.0f, 255.0f)),
+  //     255
+  //   };
+  // }
 
   if (SDL_Init(SDL_INIT_VIDEO) < 0) {
     std::print(stderr, "SDL initialization failed: {}\n", SDL_GetError());
@@ -213,12 +281,40 @@ int main (int argc, char *argv[]) {
 
   bool quit = false;
   SDL_Event e;
+  const int panSpeed = 50; 
   while (!quit) {
+    bool needsUpdate = false;
     while (SDL_PollEvent(&e) != 0) {
       if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)) {
         quit = true;
       }
+      else if (e.type == SDL_KEYDOWN) {
+        switch (e.key.keysym.sym) {
+          case SDLK_LEFT:
+            currentXOff = std::max(0, currentXOff - panSpeed);
+            needsUpdate = true;
+            break;
+          case SDLK_RIGHT:
+            currentXOff = std::min(max_x - width, currentXOff + panSpeed);
+            needsUpdate = true;
+            break;
+          case SDLK_UP:
+            currentYOff = std::max(0, currentYOff - panSpeed);
+            needsUpdate = true;
+            break;
+          case SDLK_DOWN:
+            currentYOff = std::min(max_y - height, currentYOff + panSpeed);
+            needsUpdate = true;
+            break;
+        }
+      }
     }
+
+    if (needsUpdate) {
+      compScreen(currentXOff, currentYOff, bandBuffers);
+      visualUpdate();
+    }
+
     SDL_Delay(16); 
   }
 
