@@ -101,8 +101,8 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func(c string) {
 			defer wg.Done()
-			log.Printf("attempting: ./vsdiurl %s", c)	
-			cmd := exec.Command("./vsdiurl", c)
+			log.Printf("attempting: ./bins/vsdiurl %s", c)	
+			cmd := exec.Command("./bins/vsdiurl", c)
 			cmd.Env = os.Environ() 
 			out, err := cmd.CombinedOutput()
 			if err != nil {
