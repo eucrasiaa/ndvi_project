@@ -102,3 +102,49 @@ flatpickr("#dateRange", {
 //     }
 //   }
 // });
+//
+//
+
+
+var boxGeoJSON = {
+  "type": "Feature",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[
+     [-76.666177, 39.270404], [-76.666177, 39.298041], [-76.611228, 39.298041], [-76.611228, 39.270404], [-76.666177, 39.270404]
+    ]]
+  }
+};
+function forceFetch(){
+fetch("http://localhost:8080/api/submit-gis", {
+  "headers": {
+    "accept": "*/*",
+    "accept-language": "en-US,en;q=0.9",
+    "content-type": "application/x-www-form-urlencoded",
+    "hx-current-url": "http://localhost:8080/",
+    "hx-request": "true",
+    "hx-target": "result",
+    "hx-trigger": "gisForm",
+    "Referer": "http://localhost:8080/"
+  },
+  "body": "date_range=2026&geometry=%7B%22type%22%3A%22Polygon%22%2C%22coordinates%22%3A%5B%5B%5B-76.666177%2C39.270404%5D%2C%5B-76.666177%2C39.298041%5D%2C%5B-76.611228%2C39.298041%5D%2C%5B-76.611228%2C39.270404%5D%2C%5B-76.666177%2C39.270404%5D%5D%5D%7D",
+  "method": "POST"
+});
+}
+
+
+function setupDemo(){
+ document.getElementById("dateRange").value = "2026";
+
+
+  L.geoJSON(boxGeoJSON, {
+    style: {
+      color: '#66aaFF',
+      weight: 2,
+      fillOpacity: 0.2
+    }
+  }).addTo(map);
+
+
+  document.getElementById('geoJsonInput').value = JSON.stringify(boxGeoJSON.geometry);
+}

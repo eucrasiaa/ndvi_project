@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	// "os"
 	// "os/exec"
 	"strconv"
@@ -21,8 +22,8 @@ type CMRResponse struct {
 
 
 
-func fromYear(year_int int) []string {
-
+func fromYear(year_int int, tile string) []string {
+	fmt.Printf("%s", tile)
 	year := strconv.Itoa(year_int)
 	months := []struct {
 		Name  string
@@ -37,85 +38,32 @@ func fromYear(year_int int) []string {
 
 	var urls []string 
 	for _, m := range months {
-		fmt.Printf("\n=== Fetching best tile for %s %s ===\n", m.Name, year)
+		fmt.Printf("\n querying best tile for %s %s: \n", m.Name, year)
+
 		apiURL := fmt.Sprintf(
-			"https://cmr.earthdata.nasa.gov/search/granules.json?short_name=HLSS30&readable_granule_name[]=*18STJ*&options[readable_granule_name][pattern]=true&temporal=%s-%sT00:00:00Z,%s-%sT23:59:59Z",
-			year, m.Start, year, m.End,
+			"https://cmr.earthdata.nasa.gov/search/granules.json?short_name=HLSS30&readable_granule_name[]=*%s*&options[readable_granule_name][pattern]=true&temporal=%s-%sT00:00:00Z,%s-%sT23:59:59Z",
+			tile, year, m.Start, year, m.End,
 		)
-		baseURL, err := getBestBaseURL(apiURL)
+		// apiURL := fmt.Sprintf(
+		// 	"https://cmr.earthdata.nasa.gov/search/granules.json?short_name=HLSS30&readable_granule_name[]=*18STJ*&options[readable_granule_name][pattern]=true&temporal=%s-%sT00:00:00Z,%s-%sT23:59:59Z",
+		// 	year, m.Start, year, m.End,
+		// )
+		baseURL, err := getBestBaseURL(apiURL, tile)
 		if err != nil {
-			fmt.Printf("Error finding tile for %s: %v\n", m.Name, err)
+			fmt.Printf("??error for ?? %s: %v\n", m.Name, err)
 			continue
 		}
 		urls = append(urls, baseURL)
-		fmt.Printf("Launching vsicurl for: %s\n", baseURL)
-
-		// cmd := exec.Command("./vsiurl", baseURL)
-		// cmd.Stdout = os.Stdout
-		// cmd.Stderr = os.Stderr
-		// err = cmd.Run()
-		// if err != nil {
-		// 	fmt.Printf("C++ program exited with error: %v\n", err)
-		// }
+		fmt.Printf("here: for: %s\n", baseURL)
 	}
 	
-	fmt.Println("\nFinished all months.")
+	fmt.Println("\njson chunk done!")
 	return urls
 }
-// func maain() {
-// 	// if len(os.Args) < 2 {
-// 	// 	fmt.Println("Usage: go run main.go <YEAR>")
-// 	// 	fmt.Println("Example: go run main.go 2022")
-// 	// 	os.Exit(1)
-// 	// }
-// 	// year := os.Args[1]
-//
-// 	months := []struct {
-// 		Name  string
-// 		Start string
-// 		End   string
-// 	}{
-// 		{"April", "04-01", "04-30"},
-// 		{"May", "05-01", "05-31"},
-// 		{"June", "06-01", "06-30"},
-// 		{"July", "07-01", "07-31"},
-// 	}
-//
-// 	for _, m := range months {
-// 		fmt.Printf("\n=== Fetching best tile for %s %s ===\n", m.Name, year)
-// 		apiURL := fmt.Sprintf(
-// 			"https://cmr.earthdata.nasa.gov/search/granules.json?short_name=HLSS30&readable_granule_name[]=*18STJ*&options[readable_granule_name][pattern]=true&temporal=%s-%sT00:00:00Z,%s-%sT23:59:59Z",
-// 			year, m.Start, year, m.End,
-// 		)
-//
-// 		baseURL, err := getBestBaseURL(apiURL)
-// 		if err != nil {
-// 			fmt.Printf("Error finding tile for %s: %v\n", m.Name, err)
-// 			continue
-// 		}
-//
-// 		fmt.Printf("Launching vsicurl for: %s\n", baseURL)
-//
-// 		// // Execute the C++ program
-// 		// cmd := exec.Command("./vsicurl", baseURL)
-// 		//
-// 		// // Map the C++ output to Go's console so you can still see GDAL prints
-// 		// cmd.Stdout = os.Stdout
-// 		// cmd.Stderr = os.Stderr
-// 		//
-// 		// // Run blocks until the SDL window is closed by the user
-// 		// err = cmd.Run()
-// 		// if err != nil {
-// 		// 	fmt.Printf("C++ program exited with error: %v\n", err)
-// 		// }
-// 	}
-//
-// 	fmt.Println("\nFinished all months.")
-// }
-func getBestBaseURL(apiURL string) (string, error) {
+func getBestBaseURL(apiURL string, targetTile string) (string, error) {
 	resp, err := http.Get(apiURL)
 	if err != nil {
-		return "", fmt.Errorf("failed to make HTTP request: %w", err)
+		return "", fmt.Errorf("failed to make request: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -131,10 +79,12 @@ func getBestBaseURL(apiURL string) (string, error) {
 	}
 
 	bestTitle := ""
-	lowestClouds := 101.0 // Cloud cover is a percentage 0-100
-
-	// Loop through all entries and find the one with the least cloud cover
+	lowestClouds := 101.0 // close enough to a STD::LIMITS::MAXINT cause it only goes to 100
 	for _, entry := range cmrData.Feed.Entry {
+
+		if !strings.Contains(entry.Title, targetTile) {
+			continue
+		}
 		clouds, err := strconv.ParseFloat(entry.CloudCover, 64)
 		if err != nil {
 			continue
@@ -147,12 +97,10 @@ func getBestBaseURL(apiURL string) (string, error) {
 	}
 
 	if bestTitle == "" {
-		return "", fmt.Errorf("could not determine lowest cloud cover")
+		return "", fmt.Errorf("none ended up finding? check query for big")
 	}
 
-	fmt.Printf("Selected %s (Cloud Cover: %.2f%%)\n", bestTitle, lowestClouds)
-
-	// Format into the vsicurl base string your C++ code expects
+	fmt.Printf("picked %s  where cloud cover is %.2f%%)\n", bestTitle, lowestClouds)
 	baseURL := fmt.Sprintf("/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/%s/%s.", bestTitle, bestTitle)
 	
 	return baseURL, nil
