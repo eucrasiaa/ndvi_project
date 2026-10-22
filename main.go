@@ -113,7 +113,7 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		}(cmdStr) 
 	}
 
-	wg.Wait() // Blocks until all goroutines call Done()
+	wg.Wait() 
 	log.Println("All commands finished. Ready for next run.")
 }
 
