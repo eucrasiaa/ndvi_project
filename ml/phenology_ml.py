@@ -144,20 +144,27 @@ def read_url_list(path: str) -> list:
         return [ln.strip() for ln in f if ln.strip() and not ln.lstrip().startswith("#")]
 
 
-def earthdata_env():
+def earthdata_options() -> dict:
     """
-    GDAL/rasterio settings for NASA Earthdata. Credentials come from ~/.netrc
-    (machine urs.earthdata.nasa.gov) and/or the EARTHDATA_TOKEN environment variable.
+    GDAL settings for NASA Earthdata. Credentials come from ~/.netrc (machine
+    urs.earthdata.nasa.gov) and/or the EARTHDATA_TOKEN environment variable.
+    CPL_VSIL_CURL_USE_HEAD=NO: NASA redirects to pre-signed storage URLs that only
+    accept GET, so GDAL must not probe files with HEAD requests.
     """
-    import rasterio
     cookies = os.path.join(tempfile.gettempdir(), "hls_cookies.txt")
     opts = {"GDAL_HTTP_COOKIEFILE": cookies, "GDAL_HTTP_COOKIEJAR": cookies,
             "GDAL_HTTP_NETRC": "YES", "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
-            "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif"}
+            "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif",
+            "CPL_VSIL_CURL_USE_HEAD": "NO"}
     token = os.environ.get("EARTHDATA_TOKEN")
     if token:
         opts["GDAL_HTTP_HEADERS"] = f"Authorization: Bearer {token}"
-    return rasterio.Env(**opts)
+    return opts
+
+
+def earthdata_env():
+    import rasterio
+    return rasterio.Env(**earthdata_options())
 
 
 def load_hls_stack(bases, bbox=None, year=None):
@@ -224,7 +231,9 @@ def load_hls_stack(bases, bbox=None, year=None):
                 days.append(doy - 1)
             except Exception as e:  # keep going; one bad granule should not kill the run
                 errors.append(f"{base}: {e}")
-                print(f"  skipped {base}: {e}")
+                print(f"  skipped {base.rsplit('/', 1)[-1]}: {e}")
+                if not ndvi and len(errors) >= 3:      # nothing works: stop, don't spam
+                    break
     if not ndvi:
         raise RuntimeError("could not read any granule. First error: " + errors[0])
     print(f"read {len(ndvi)} of {len(granules)} granules")
