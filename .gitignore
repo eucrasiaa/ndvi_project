@@ -5,3 +5,32 @@
 *.exe
 obj/
 tiffs/
+
+# compiled binaries
+/out
+/file
+build/
+
+# data
+*.tif
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+d_cache/
+new_cache/
+
+# NASA Earthdata credentials / cookies - NEVER commit
+.netrc
+_netrc
+.env
+*.token
+netscape_cookies.txt
+nasa_cookies*.txt
+hls_cookies.txt
+
+# python / ml outputs
+__pycache__/
+.venv/
+ml/out*/
