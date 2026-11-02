@@ -10,7 +10,9 @@ INCLUDES :=
 LDFLAGS  :=
 
 OBJ_DIR  := obj
-SRCS     := $(wildcard *.cpp) $(wildcard src/*.cpp)
+SRCS = main.cpp
+# SRCS     := $(wildcard *.cpp) #$(wildcard src/*.cpp)
+# SRCS     := $(wildcard *.cpp) $(wildcard src/*.cpp)
 OBJS      := $(patsubst %.cpp, $(OBJ_DIR)/%.o, $(SRCS))
 DEPS     := $(OBJS:.o=.d)
  
