@@ -18,18 +18,41 @@ namespace fs = std::filesystem;
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_surface.h>
 #include <SDL2/SDL_video.h>
-
+#include <format>
 #include <optional>
+#include <sstream>
+#include <chrono>
+
 
 const fs::path cacheDir = "./new_cache";
 
 
 struct SDataGroup {
-  std::string date;
+  std::string dateRaw;
   std::string tile;
+  std::chrono::year_month_day date;
   fs::path b02Path;
   fs::path b03Path;
   fs::path b04Path;
+
+};
+template <>
+struct std::formatter<SDataGroup> {
+  constexpr auto parse(std::format_parse_context& ctx) {
+    return ctx.begin();
+  }
+  auto format(const SDataGroup& obj, std::format_context& ctx) const {
+    return std::format_to(
+        ctx.out(), 
+        "Date: {} ({}), Tile: {}, B02: {}, B03: {}, B04: {}", 
+        obj.date,
+        obj.dateRaw, 
+        obj.tile, 
+        obj.b02Path.string(), 
+        obj.b03Path.string(), 
+        obj.b04Path.string()
+        );
+  }
 };
 
 // SDL stuff
@@ -130,7 +153,7 @@ struct fileInfo{
 };
 
 std::optional<fileInfo> splitTitle(std::string_view title){
-  std::print("{}: ",title);
+  std::print("splitting - {}: \n",title);
   //HLS.S30.T18STJ.2026111T155711.v2.0.B02.tif
   auto tokens = title | std::views::split('.') | std::ranges::to<std::vector<std::string>>();
   try{
@@ -167,24 +190,33 @@ std::map<std::string, SDataGroup> buildDirData(){
       //   dirView.push_back(entry);
       }
       if (entry.is_symlink()) continue;
-      // fs::path workingPath = entry.path();
+      fs::path workingPath = entry.path();
       // std::string date_dir; 
       std::string filename = workingPath.filename().string();
       auto splitted = splitTitle(filename);
       if(!splitted) continue;
       //HLS.S30.T18STJ.2026111T155711.v2.0.B02.tif
       if (!toRetMap.contains(splitted->date)) { 
-        toRetMap[splitted->date] = SDataGroup{ .date = splitted->date };
+        toRetMap[splitted->date] = SDataGroup{ .dateRaw = splitted->date };
+        std::stringstream ss;
+        ss << splitted->date;
+        std::chrono::sys_days date;
+        ss >> std::chrono::parse("%Y%j", date);
+        if (ss.fail()) {
+          std::cerr << "Failed to parse the date string.\n";
+        }
+        std::chrono::year_month_day ymd{date};
+        toRetMap[splitted->date].date = ymd;
       }
-      // if (filename.find("B02") != std::string::npos) {
-      //   toRetMap[date_dir].b02Path = workingPath;
-      // } 
-      // else if (filename.find("B03") != std::string::npos) {
-      //   toRetMap[date_dir].b03Path = workingPath;
-      // }
-      // else if (filename.find("B04") != std::string::npos) {
-      //   toRetMap[date_dir].b04Path = workingPath;
-      // }
+      if (filename.find("B02") != std::string::npos) {
+        toRetMap[splitted->date].b02Path = workingPath;
+      } 
+      else if (filename.find("B03") != std::string::npos) {
+        toRetMap[splitted->date].b03Path = workingPath;
+      }
+      else if (filename.find("B04") != std::string::npos) {
+        toRetMap[splitted->date].b04Path = workingPath;
+      }
 
       // if(entry.is_regular_file()) {
       //   if(entry.path().extension() == ".tiff"){
@@ -217,6 +249,10 @@ int main (int argc, char *argv[]) {
 
 
   std::map<std::string, SDataGroup> groupedData = buildDirData();
+  for (const auto& [name, structy] : groupedData) {
+    std::print("!! {}: matched to {}\n", name, structy);
+  }
+
 
   return 0;
   int currentXOff = 0; 
