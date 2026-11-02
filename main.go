@@ -52,18 +52,20 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	err := r.ParseForm()
 	if err != nil {
-		http.Error(w, "Bad Request", http.StatusBadRequest)
+		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 	geometryJson := r.FormValue("geometry")
 	dateStr := r.FormValue("date_range")
 	date, err := strconv.Atoi(dateStr)
+	fmt.Print("\n\n\n ===-=== recieved request: \n \n" )
+
 	var geo Geometry
 
 	var err_conv error 
 	var fullMGRS string
 	if err := json.Unmarshal([]byte(geometryJson), &geo); err != nil {
-		http.Error(w, "Invalid geometry JSON structure", http.StatusBadRequest)
+		http.Error(w, "miscontrusted geometry JSON structure", http.StatusBadRequest)
 		return
 	}
 	for _,item := range geo.Coordinates{
