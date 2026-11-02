@@ -89,7 +89,7 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	fmt.Printf("Date pass: %d\n", date)
 
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Data successfully parsed!!!  "))
+	w.Write([]byte("Data successfully parsed!!! Starting execution pipeline..."))
 	
 	
 	urls := fromYear(date, fullMGRS[0:5])
@@ -114,6 +114,18 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	wg.Wait() 
-	log.Println("All commands finished. Ready for next run.")
+	log.Println("All high-performance C++ matrix processing steps finalized.")
+
+	log/println("Spawning Unsupervised Pythong Machine Learning Clustering Pipeline.")
+
+	mlcmd :=exec.Command("python3", "ml_classify.py", "result.tiff", "ml_classified_output.tiff")
+	mlCmd.Env = os.Environ()
+	mlOut, mlErr := mlCmd.CombinedOutput()
+	if mlErr != nil {
+		log.Pringf("CRITICAL: Python ML module classification execution failed: %v | Details: %s", mlErr, string(mlOut))
+		return
+	}
+	log.Printf("Python Machine Learning Pipeline Successfully Finished: %s", string(mlOut))
+	log.Println("All analytical systems and ML models finished. Ready for next run.")
 }
 

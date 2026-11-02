@@ -27,14 +27,18 @@ int main (int argc, char *argv[]) {
   CPLSetConfigOption("GDAL_HTTP_NETRC", "YES");
   CPLSetConfigOption("GDAL_HTTP_UNSUB_REDIRECTION", "YES");
   CPLSetConfigOption("GDAL_HTTP_UNSUPPORTED_PROTOCOL", "ALLOW");
-  CPLSetConfigOption("GDAL_HTTP_HEADERS", "Authorization: Bearer ");
-  std::string token = "Authorization: Bearer const char* tok = std::getenv("EARTHDATA_TOKEN");
-if (tok) {
-  std::string hdr = std::string("Authorization: Bearer ") + tok;
-  CPLSetConfigOption("GDAL_HTTP_HEADERS", hdr.c_str());
-}
-  CPLSetConfigOption("GDAL_HTTP_HEADERS", token.c_str());
-  bool isRemote=false;
+  
+  const char* tok = std::getenv("EARTHDATA_TOKEN");
+  if (tok) {
+    std::string hdr = std::string("Authorization: Bearer ") + tok;
+    CPLSetConfigOption("GDAL_HTTP_HEADERS", hdr.c_str());
+    std::print("Earthdata authentication token configured successfully.\n");
+  } else {
+    std::print(stderr, "Warning: EARTHDATA_TOKEN environment variable is not set!\n");
+  }
+
+  bool isRemote = false;
+  
   std::string pszRemoteURL_BASE(argv[1]);
   fs::path cacheDir = "./new_cache";
   fs::create_directories(cacheDir);
