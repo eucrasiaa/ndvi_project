@@ -21,8 +21,8 @@ struct SDataGroup {
   std::filesystem::path b02Path; // blue
   std::filesystem::path b03Path; // green
   std::filesystem::path b04Path; // red
-  std::filesystem::path b08Path; // NIR broad
-  std::filesystem::path b8APath; // NIR narrow
+  std::filesystem::path b08Path; // NIR broad - NDWI
+  std::filesystem::path b8APath; // NIR narrow - NDWI
   std::filesystem::path b11Path; // SWIR 1
   std::filesystem::path red(){return b04Path;};
   std::filesystem::path green(){return b03Path;};

@@ -1,4 +1,3 @@
-
 //clang++ -std=c++23 -Wall -g $(sdl2-config --cflags) -Iinclude -I/usr/include/gdal tiffVisualizer.cpp -o tiffVisualizer -lgdal -lSDL2 && ./vsicurl
 #include <iostream>
 #include <string_view>
@@ -22,9 +21,13 @@ namespace fs = std::filesystem;
 #include <chrono>
 
 #include "CacheRead.hpp"
+#include "NDVI_NDWI.hpp"
 
 
-
+enum ViewModeOptions{
+  Color, NDVI, NDWI
+};
+ViewModeOptions viewMode = Color;
 
 // SDL stuff
 SDL_Window* window;
@@ -37,9 +40,11 @@ int max_y;
 int nXOff;
 int nYOff;
 std::vector<SDL_Color> bufRGB;
+std::vector<float> bufNDVI;
+std::vector<float> bufNDWI;
+
 
 void compScreen(int xoff, int yoff,  const std::vector<std::vector<int16_t>>& bandBuffers){
-
   float maxReflectance = 3000.0f; 
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
@@ -78,7 +83,6 @@ void compScreen(int xoff, int yoff,  const std::vector<std::vector<int16_t>>& ba
 
 
 void visualUpdate(){
-
   if(window == nullptr || screenSurface == nullptr){
     fputs("needs declared SDL!", stderr);
     return;
@@ -88,6 +92,8 @@ void visualUpdate(){
   }
   uint32_t* pixels = (uint32_t*)screenSurface->pixels;
   int pitch = screenSurface->pitch / sizeof(uint32_t); 
+  
+  // Clear the screen surface
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
       pixels[x + (y * pitch)] = SDL_MapRGB(screenSurface->format, 0, 0, 0);
@@ -95,13 +101,57 @@ void visualUpdate(){
   }
 
 
-  for (int y = 0; y < height*scale; ++y) {
-    for (int x = 0; x < width*scale; ++x) {
+  for (int y = 0; y < height * scale; ++y) {
+    for (int x = 0; x < width * scale; ++x) {
       int srcX = x / scale;
       int srcY = y / scale;
-      int dataIndex = srcX + (srcY * width);
-      SDL_Color c = bufRGB[dataIndex];
-      pixels[x + (y * pitch)] = SDL_MapRGB(screenSurface->format,c.r,c.g,c.b);
+      
+      int viewIdx = srcX + (srcY * width);
+
+      int masterX = srcX;
+      int masterY = srcY;
+      int masterIdx = masterY * max_x + masterX;
+
+      SDL_Color c = {0, 0, 0, 255}; 
+      float rawVal = 0.0f;
+
+      bool outOfBounds = (masterX < 0 || masterX >= max_x || masterY < 0 || masterY >= max_y);
+
+      switch (viewMode){
+      case Color:
+        c = bufRGB[viewIdx];
+        break;
+        
+      case NDVI:
+        if (outOfBounds) {
+          c = SDL_Color{0, 0, 0, 255};
+        } else {
+          rawVal = bufNDVI[masterIdx]; // FIXED: Uses masterIdx instead of viewIdx
+          if (std::isnan(rawVal)) {
+            c = SDL_Color{0, 0, 0, 255}; 
+          } else {
+            float t = (rawVal + 1.0f) / 2.0f;
+            c = GetRedToGreenColor(t);
+          }
+        }
+        break;
+        
+      case NDWI:
+        if (outOfBounds) {
+          c = SDL_Color{0, 0, 0, 255};
+        } else {
+          rawVal = bufNDWI[masterIdx]; // FIXED: Uses masterIdx instead of viewIdx
+          if (std::isnan(rawVal)) {
+            c = SDL_Color{0, 0, 0, 255};
+          } else {
+            float t = (rawVal + 1.0f) / 2.0f;
+            c = GetRedToGreenColor(t);
+          }
+        }
+        break;
+      }
+
+      pixels[x + (y * pitch)] = SDL_MapRGB(screenSurface->format, c.r, c.g, c.b);
     }
   }
 
@@ -159,89 +209,12 @@ reboot:
   // fs::create_directories(cacheDir);
   // std::vector<std::string> bandSuffixes = {"B04", "B03", "B02"};
   
-  std::vector<std::vector<int16_t>> bandBuffers(3);
-  std::vector<fs::path> paths;
-  paths.push_back(selected.red());  //02 = blue
-  paths.push_back(selected.green());  //03 = green
-  paths.push_back(selected.blue());  //04 = red
+  // std::vector<std::vector<int16_t>> bandBuffers(3);
+  
+  std::vector<std::vector<int16_t>> bandBuffers = calcRGB(selected, width, height, max_x, max_y);
   // for (const auto& pathy : paths){
-  for (size_t b = 0;b < paths.size(); ++b){ 
-    
-    int nXOff = 0, nYOff = 0; 
-  // for (size_t b = 0; b < bandSuffixes.size(); ++b) {
-  //   std::string suffix = bandSuffixes[b];
-  //   std::string remoteURL = pszRemoteURL_BASE + suffix + ".tif";
-  //   size_t lastSlash = pszRemoteURL_BASE.find_last_of('/');
-  //   std::string baseName = pszRemoteURL_BASE.substr(lastSlash + 1);
-  //   std::string cacheFileName = baseName + suffix + ".tif";
-
-    // fs::path localFile = cacheDir / cacheFileName;
-    fs::path localFile = paths[b];
-
-    std::string activeFilename;
-    bool isRemote = false;
-
-    if (fs::exists(localFile)) {
-      //std::print("found cached band {}: {}\n", suffix, localFile.string());
-      std::print("found cached band: {}\n", localFile.string());
-      activeFilename = localFile.string();
-    } else{
-      std::print("unable toaccess passed tiff. bad name or not downloaded? {}", localFile.string());
-      return 1;
-    }
-    CPLErrorReset();
-    GDALDatasetH hDS = GDALOpenEx(activeFilename.c_str(), GDAL_OF_RASTER, NULL, NULL, NULL);
-    if (hDS == NULL) {
-      std::print(stderr, "GDALOpenEx failed for: {}\n", CPLGetLastErrorMsg());
-      return 1;
-    }
-    GDALDataset* poDS = (GDALDataset*) hDS;
-    GDALRasterBand* poBand = poDS->GetRasterBand(1);
-    if (b == 0) {
-      nXOff = (poDS->GetRasterXSize() / 2) - (width / 2);
-      nYOff = (poDS->GetRasterYSize() / 2) - (height / 2);
-      nXOff = std::max(0, std::min(nXOff, poDS->GetRasterXSize() - width));
-      nYOff = std::max(0, std::min(nYOff, poDS->GetRasterYSize() - height));
-      std::print("\n - {} {} - \n", nXOff, nYOff);
-    }
-    double adfGeoTransform[6];
-    if (poDS->GetGeoTransform(adfGeoTransform) != CE_None) {
-      std::cerr << "Failed to get GeoTransform" << std::endl;
-      GDALClose(hDS);
-      return 1;
-    }
-    // std::print("TIFF info: \n");
-    // std::print("\t- Size: {} x {}\n", poDS->GetRasterXSize(), poDS->GetRasterYSize());
-    // std::print("\t- Bands: {}\n", poDS->GetRasterCount()); 
-
-
-    max_x = poDS->GetRasterXSize();
-    max_y = poDS->GetRasterYSize();
-    if (b == 0) {
-      currentXOff = std::clamp((max_x / 2) - (width / 2), 0, max_x - width);
-      currentYOff = std::clamp((max_y / 2) - (height / 2), 0, max_y - height);
-    }
-    nXOff = std::clamp((max_x / 2) - (width / 2), 0, max_x - width);
-    nYOff = std::clamp((max_y / 2) - (height / 2), 0, max_y - height);
-    for (const auto& gtf : adfGeoTransform){
-      std::print("\t{:f}\n", gtf);
-    }
-    if (auto const* poSRS = poDS->GetSpatialRef(); poSRS != nullptr){
-      char* pszWKT = nullptr;
-      poSRS->exportToWkt(&pszWKT);
-      if (auto const* pszName = poSRS->GetName(); pszName != nullptr) {
-        std::print("  - Coordinate System: {}\n", pszName);
-      }
-    }
-    bandBuffers[b].resize(max_x * max_y);
-    CPLErr err = poBand->RasterIO(GF_Read, 0, 0, max_x, max_y, bandBuffers[b].data(), max_x, max_y, GDT_Int16, 0, 0);
-    GDALClose(hDS);
-    if (err != CE_None) {
-      std::print(stderr, "critical err on the rasterio step f for {}\n", localFile.string());
-      return 1;
-    }
-  }
-
+  bufNDVI = calcNDVI(selected);
+  bufNDWI = calcNDWI(selected); 
 
   bufRGB.resize(width * height);
   compScreen(currentXOff, currentYOff, bandBuffers);
@@ -287,7 +260,23 @@ reboot:
             currentYOff = std::min(max_y - height, currentYOff + panSpeed);
             needsUpdate = true;
             break;
+
+          case SDLK_q:
+            viewMode = Color; 
+            needsUpdate = true;
+            break;
+
+          case SDLK_w:
+            viewMode = NDVI; 
+            needsUpdate = true;
+            break;
+
+          case SDLK_e:
+            viewMode = NDWI; 
+            needsUpdate = true;
+            break;
         }
+        
       }
     }
 
