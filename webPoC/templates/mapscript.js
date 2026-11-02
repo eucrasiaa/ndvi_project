@@ -72,18 +72,13 @@ flatpickr("#dateRange", {
   dateFormat: "Y",
   minDate: allowedMinDate,
   maxDate: allowedMaxDate,
-  onChange: function(selectedDates, dateStr, instance) {
-    if (selectedDates.length === 2) {
-      const startTime = selectedDates[0].getTime();
-      const endTime = selectedDates[1].getTime();
-      const diffDays = Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24));
-      if (diffDays > 365) {
-        alert("The maximum allowed date range is 365 days. Please select a shorter range.");
-        instance.clear(); 
+  // Force flatpickr to only show year options instead of standard day grids
+  onReady: function(selectedDates, dateStr, instance) {
+    if (instance.currentYearElement) {
+      instance.currentYearElement.blur();
       }
     }
-  }
-});
+  });
 // flatpickr("#dateRange", {
 //   mode: "range",
 //   dateFormat: "Y-m-d",

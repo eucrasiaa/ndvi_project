@@ -1,7 +1,7 @@
 # make -j$(nproc)
 CXX  :=clang++ 
 #CXX := g++
-TARGET   := out
+TARGET   := vsdiurl
 CXXFLAGS := -std=c++23 -Wall #-Wextra # -Wpedantic
 
 CXXFLAGS += -MMD -MP #preprocessor tracking 
@@ -54,9 +54,15 @@ $(TARGET): $(OBJS)
   
 										#$^ resolves to deps
 
+# Rule for files in the root directory
 $(OBJ_DIR)/%.o: %.cpp 
-	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+		@mkdir -p $(dir $@)
+		$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
+
+# Rule for files in the src/ subdirectory
+$(OBJ_DIR)/src/%.o: src/%.cpp
+		@mkdir -p $(dir $@)
+		$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
   
 																# $< resolves to the specified source file   
 
