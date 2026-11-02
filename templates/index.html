@@ -15,27 +15,34 @@
     <link rel="stylesheet" href="/templates/wstyle.css"/>
 
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   </head>
   <body>
 
     <form id="gisForm" hx-post="/api/submit-gis" hx-target="#result" hx-swap="innerHTML">
       <div id='mainContainer'>
         <div id="map"></div>
-        
 
-       <label for="dateRange">Pick Year:</label>
-       <input type="text" id="dateRange" name="date_range" placeholder="Select year" readonly>
-        <!-- Date Range Control Panel -->
-        <!-- <div id="controls" style="margin: 15px 0;"> -->
-        <!--   <label for="dateRange">Select Date Range (Max 365 days):</label> -->
-        <!--   <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly> -->
-        <!-- </div> -->
-        <input type="hidden" id="geoJsonInput" name="geometry">
+
+        <label for="dateRange">Pick Year:</label>
+        <select id="year_in" name="year_only">
+        </select>
+
+
         <div id="submit"> 
           <button type="submit">Submit!</button>
         </div>
+        <!-- <input type="text" id="dateRange_yr" name="date_range_yr" placeholder="Select year" readonly> -->
+        <br>
+        <hr>
+        <br>
+
+        <div id="controls" style="margin: 15px 0;">
+          <label for="dateRange">Select Date Range (Max 365 days):</label>
+          <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly>
+        </div>
+        <input type="hidden" id="geoJsonInput" name="geometry">
       </div>
     </form>
 

@@ -55,8 +55,13 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+  // for debug  sake. tighter dates later is prolly better?
+	justYearStr := r.FormValue("year_only")
+	justYear, err := strconv.Atoi(justYearStr)
+	//  end
 	geometryJson := r.FormValue("geometry")
 	dateStr := r.FormValue("date_range")
+
 	date, err := strconv.Atoi(dateStr)
 	fmt.Print("\n\n\n ===-=== recieved request: \n \n" )
 
@@ -88,13 +93,16 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fmt.Printf("polygon with %d coordinate points\n", len(geo.Coordinates[0]))
-	fmt.Printf("Date pass: %d\n", date)
+	fmt.Printf("debug jsut as year pass: %d\n", justYear )
+	fmt.Printf("FANCY Date pass: %d\n", date)
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("Data successfully parsed!!!  "))
 	
-	
-	urls := fromYear(date, fullMGRS[0:5])
+
+
+	urls := fromYear(justYear, fullMGRS[0:5])
+	// urls := fromYear(date, fullMGRS[0:5])
 
 
 	var wg sync.WaitGroup
