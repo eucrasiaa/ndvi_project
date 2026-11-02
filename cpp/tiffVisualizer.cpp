@@ -31,10 +31,37 @@ struct SDataGroup {
   std::string dateRaw;
   std::string tile;
   std::chrono::year_month_day date;
-  fs::path b02Path;
-  fs::path b03Path;
-  fs::path b04Path;
-
+  fs::path b02Path; // blue
+  fs::path b03Path; // green
+  fs::path b04Path; // red
+  fs::path b08Path; // NIR broad
+  fs::path b8APath; // NIR narrow
+  fs::path b11Path; // SWIR 1
+  fs::path red(){return b04Path;};
+  fs::path green(){return b03Path;};
+  fs::path blue(){return b02Path;};
+  fs::path NIR_broad(){return b08Path;};
+  fs::path NIR_narrow(){return b8APath;};
+  fs::path SWIR(){return b11Path;};
+  SDataGroup(const SDataGroup &) = default;
+  SDataGroup(SDataGroup &&) = default;
+  SDataGroup &operator=(const SDataGroup &) = default;
+  SDataGroup &operator=(SDataGroup &&) = default;
+  // fs::path& red, green, blue;
+  SDataGroup() = default;
+  SDataGroup(std::string dateFromFile): dateRaw(dateFromFile) {
+    std::stringstream ss;
+    ss << dateFromFile; 
+    std::chrono::sys_days date;
+    ss >> std::chrono::parse("%Y%j", date);
+    if (ss.fail()) {
+      std::cerr << "Failed to parse the date string.\n";
+    }
+    this->date = std::chrono::year_month_day{date};
+      // std::chrono::year_month_day ymd{date};
+    // this->date=ymd;
+  } 
+  //TODO tile not got!!
 };
 template <>
 struct std::formatter<SDataGroup> {
@@ -44,13 +71,16 @@ struct std::formatter<SDataGroup> {
   auto format(const SDataGroup& obj, std::format_context& ctx) const {
     return std::format_to(
         ctx.out(), 
-        "Date: {} ({}), Tile: {}, B02: {}, B03: {}, B04: {}", 
+        "Date: {} ({}), Tile: {}, B02: {}, B03: {}, B04: {}, B08: {}, B8A: {}, B11: {}", 
         obj.date,
         obj.dateRaw, 
         obj.tile, 
         obj.b02Path.string(), 
         obj.b03Path.string(), 
-        obj.b04Path.string()
+        obj.b04Path.string(),
+        obj.b08Path.string(), 
+        obj.b8APath.string(), 
+        obj.b11Path.string()
         );
   }
 };
@@ -158,7 +188,7 @@ std::optional<fileInfo> splitTitle(std::string_view title){
   auto tokens = title | std::views::split('.') | std::ranges::to<std::vector<std::string>>();
   try{
     return fileInfo {
-    . date = tokens[3],
+     .date = tokens[3],
       .tile = tokens[2],
       .band = tokens[6],
     };
@@ -197,16 +227,8 @@ std::map<std::string, SDataGroup> buildDirData(){
       if(!splitted) continue;
       //HLS.S30.T18STJ.2026111T155711.v2.0.B02.tif
       if (!toRetMap.contains(splitted->date)) { 
-        toRetMap[splitted->date] = SDataGroup{ .dateRaw = splitted->date };
-        std::stringstream ss;
-        ss << splitted->date;
-        std::chrono::sys_days date;
-        ss >> std::chrono::parse("%Y%j", date);
-        if (ss.fail()) {
-          std::cerr << "Failed to parse the date string.\n";
-        }
-        std::chrono::year_month_day ymd{date};
-        toRetMap[splitted->date].date = ymd;
+        // toRetMap[splitted->date] = SDataGroup{ .dateRaw = splitted->date };
+        toRetMap[splitted->date] = SDataGroup(splitted->date);
       }
       if (filename.find("B02") != std::string::npos) {
         toRetMap[splitted->date].b02Path = workingPath;
@@ -218,6 +240,15 @@ std::map<std::string, SDataGroup> buildDirData(){
         toRetMap[splitted->date].b04Path = workingPath;
       }
 
+      else if (filename.find("B08") != std::string::npos) {
+        toRetMap[splitted->date].b08Path = workingPath;
+      }
+      else if (filename.find("B8A") != std::string::npos) {
+        toRetMap[splitted->date].b8APath = workingPath;
+      }
+      else if (filename.find("B11") != std::string::npos) {
+        toRetMap[splitted->date].b11Path = workingPath;
+      }
       // if(entry.is_regular_file()) {
       //   if(entry.path().extension() == ".tiff"){
       //     tiffs.push_back(entry);
@@ -254,36 +285,68 @@ int main (int argc, char *argv[]) {
   }
 
 
-  return 0;
+
+reboot:
+  std::print("\n\n\n\n");
+  size_t i = 0;
+  for (const auto& [key, value] : groupedData) {
+    std::cout << (i + 1) << ") Date: " << value.date << "\n";
+    ++i;
+  }
+
+  int choice = 0;
+  SDataGroup selected; 
+  std::cout << "\nPick a num (1-" << groupedData.size() << "): ";
+  if (std::cin >> choice && choice >= 1 && choice <= static_cast<int>(groupedData.size())) {
+    auto it = groupedData.begin();
+    std::advance(it, choice - 1);
+    selected = it->second; 
+  } else {
+    fputs("\nInvalid choice. Exiting application.\n", stderr);
+    goto reboot;
+  }
+
   int currentXOff = 0; 
   int currentYOff = 0;
   bool isRemote=false;
-  if(argc<2){
-    // fputs("needs argument",stderr);
-  
+  // if(argc<2){
+  //   // fputs("needs argument",stderr);
+  //
+  //
+  // }
+ 
+  std::print("path picked: {}\n", selected);
 
-  }
-  
-  std::string pszRemoteURL_BASE(argv[1]);
+  // std::string pszRemoteURL_BASE(selected.b02Path);
+  // std::string pszRemoteURL_BASE(argv[1]);
   // fs::create_directories(cacheDir);
-  std::vector<std::string> bandSuffixes = {"B04", "B03", "B02"};
-  std::vector<std::vector<int16_t>> bandBuffers(3); 
+  // std::vector<std::string> bandSuffixes = {"B04", "B03", "B02"};
+  
+  std::vector<std::vector<int16_t>> bandBuffers(3);
+  std::vector<fs::path> paths;
+  paths.push_back(selected.red());  //02 = blue
+  paths.push_back(selected.green());  //03 = green
+  paths.push_back(selected.blue());  //04 = red
+  // for (const auto& pathy : paths){
+  for (size_t b = 0;b < paths.size(); ++b){ 
+    
+    int nXOff = 0, nYOff = 0; 
+  // for (size_t b = 0; b < bandSuffixes.size(); ++b) {
+  //   std::string suffix = bandSuffixes[b];
+  //   std::string remoteURL = pszRemoteURL_BASE + suffix + ".tif";
+  //   size_t lastSlash = pszRemoteURL_BASE.find_last_of('/');
+  //   std::string baseName = pszRemoteURL_BASE.substr(lastSlash + 1);
+  //   std::string cacheFileName = baseName + suffix + ".tif";
 
-  int nXOff = 0, nYOff = 0; 
-  for (size_t b = 0; b < bandSuffixes.size(); ++b) {
-    std::string suffix = bandSuffixes[b];
-    std::string remoteURL = pszRemoteURL_BASE + suffix + ".tif";
-    size_t lastSlash = pszRemoteURL_BASE.find_last_of('/');
-    std::string baseName = pszRemoteURL_BASE.substr(lastSlash + 1);
-    std::string cacheFileName = baseName + suffix + ".tif";
-
-    fs::path localFile = cacheDir / cacheFileName;
+    // fs::path localFile = cacheDir / cacheFileName;
+    fs::path localFile = paths[b];
 
     std::string activeFilename;
     bool isRemote = false;
 
     if (fs::exists(localFile)) {
-      std::print("found cached band {}: {}\n", suffix, localFile.string());
+      //std::print("found cached band {}: {}\n", suffix, localFile.string());
+      std::print("found cached band: {}\n", localFile.string());
       activeFilename = localFile.string();
     } else{
       std::print("unable toaccess passed tiff. bad name or not downloaded? {}", localFile.string());
@@ -292,7 +355,7 @@ int main (int argc, char *argv[]) {
     CPLErrorReset();
     GDALDatasetH hDS = GDALOpenEx(activeFilename.c_str(), GDAL_OF_RASTER, NULL, NULL, NULL);
     if (hDS == NULL) {
-      std::print(stderr, "GDALOpenEx failed for {}: {}\n", suffix, CPLGetLastErrorMsg());
+      std::print(stderr, "GDALOpenEx failed for: {}\n", CPLGetLastErrorMsg());
       return 1;
     }
     GDALDataset* poDS = (GDALDataset*) hDS;
@@ -337,7 +400,7 @@ int main (int argc, char *argv[]) {
     CPLErr err = poBand->RasterIO(GF_Read, 0, 0, max_x, max_y, bandBuffers[b].data(), max_x, max_y, GDT_Int16, 0, 0);
     GDALClose(hDS);
     if (err != CE_None) {
-      std::print(stderr, "critical err on the rasterio step f for {}\n", suffix);
+      std::print(stderr, "critical err on the rasterio step f for {}\n", localFile.string());
       return 1;
     }
   }
