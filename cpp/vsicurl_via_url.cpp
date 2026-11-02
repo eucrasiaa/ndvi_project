@@ -36,8 +36,8 @@ int main (int argc, char *argv[]) {
   // B08 NIR broad: NDWI 
   // B8A NIR narrow: NDWI
   // B11 SWIR 1: NDWI 
+  //
   std::vector<std::string> bandSuffixes = {"B04", "B03", "B02", "B08", "B8A", "B11"};
-  std::vector<std::vector<int16_t>> bandBuffers(3); 
   for (size_t b = 0; b < bandSuffixes.size(); ++b) {
     std::string suffix = bandSuffixes[b];
     std::string remoteURL = pszRemoteURL_BASE + suffix + ".tif";
@@ -60,7 +60,8 @@ int main (int argc, char *argv[]) {
     }
 
     CPLErrorReset();
-
+     
+    // std::print("\n!!Debug  VSICURL got : {} \n\n\n", remoteURL);
     GDALDatasetH hDS = GDALOpenEx(activeFilename.c_str(), GDAL_OF_RASTER, NULL, NULL, NULL);
     if (hDS == NULL) {
       std::print(stderr, "GDALOpenEx failed for {}: {}\n", suffix, CPLGetLastErrorMsg());
