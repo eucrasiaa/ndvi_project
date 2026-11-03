@@ -39,6 +39,10 @@ int max_x;
 int max_y;
 int nXOff;
 int nYOff;
+
+
+float GRADIANT_BAR = 0.5f;
+
 std::vector<SDL_Color> bufRGB;
 std::vector<float> bufNDVI;
 std::vector<float> bufNDWI;
@@ -131,7 +135,7 @@ void visualUpdate(){
             c = SDL_Color{0, 0, 0, 255}; 
           } else {
             float t = (rawVal + 1.0f) / 2.0f;
-            c = GetRedToGreenColor(t);
+            c = GetRedToGreenColor(t, GRADIANT_BAR);
           }
         }
         break;
@@ -145,7 +149,7 @@ void visualUpdate(){
             c = SDL_Color{0, 0, 0, 255};
           } else {
             float t = (rawVal + 1.0f) / 2.0f;
-            c = GetRedToGreenColor(t);
+            c = GetRedToGreenColor(t, GRADIANT_BAR);
           }
         }
         break;
@@ -239,17 +243,38 @@ reboot:
   while (!quit) {
     bool needsUpdate = false;
     while (SDL_PollEvent(&e) != 0) {
+  
+      float scalar = 0.05f;
       if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)) {
         quit = true;
       }
       else if (e.type == SDL_KEYDOWN) {
+
+        SDL_Scancode scancode = e.key.keysym.scancode;
+        Uint16 mod = e.key.keysym.mod;
+        bool isShift = (mod & KMOD_SHIFT) != 0;
+        bool isCtrl = (mod & KMOD_CTRL) != 0;
+        if(isShift && isCtrl) scalar = 0.001f;
+        else if(isShift) scalar = 0.01f;
+        else if(isCtrl) scalar = 0.1f; 
         switch (e.key.keysym.sym) {
           case SDLK_LEFT:
-            currentXOff = std::max(0, currentXOff - panSpeed);
+            if(viewMode == Color){
+              currentXOff = std::max(0, currentXOff - panSpeed);
+            }
+            else{
+              GRADIANT_BAR = std::max(GRADIANT_BAR-scalar,0.0f); 
+            }
             needsUpdate = true;
             break;
           case SDLK_RIGHT:
-            currentXOff = std::min(max_x - width, currentXOff + panSpeed);
+            if(viewMode == Color){
+              currentXOff = std::min(max_x - width, currentXOff + panSpeed);
+            }
+            else{
+              GRADIANT_BAR = std::min(GRADIANT_BAR+scalar,1.0f); 
+
+            }
             needsUpdate = true;
             break;
           case SDLK_UP:
