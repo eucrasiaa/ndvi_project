@@ -64,24 +64,25 @@ map.on('pm:remove', (e) => {
     document.getElementById('geoJsonInput').value = '';
   }
 });
-const allowedMinDate = "2010-01-01"; 
+// it started  November 28, 2015 
+const allowedMinDate = "2016-01-01"; 
 const allowedMaxDate = "2026-05-01";
 
-flatpickr("#dateRange", {
-  // mode: "range",
-  dateFormat: "Y",
-  minDate: allowedMinDate,
-  maxDate: allowedMaxDate,
-  // Force flatpickr to only show year options instead of standard day grids
-  onReady: function(selectedDates, dateStr, instance) {
-    if (instance.currentYearElement) {
-      instance.currentYearElement.blur();
-      }
-    }
-  });
-// flatpickr("#dateRange", {
-//   mode: "range",
-//   dateFormat: "Y-m-d",
+
+const theelemyearbox = document.getElementById("year_in");
+const endYear = new Date(allowedMinDate).getFullYear()+1; 
+const beginYear = new Date().getFullYear();
+
+for (let _y = beginYear; _y >= endYear; _y--) {
+  const option = document.createElement("option");
+  option.value= _y;
+  option.text= _y;
+  theelemyearbox.appendChild(option);
+}
+
+// flatpickr("#dateRange_yr", {
+//   // mode: "range",
+//   dateFormat: "Y",
 //   minDate: allowedMinDate,
 //   maxDate: allowedMaxDate,
 //   onChange: function(selectedDates, dateStr, instance) {
@@ -89,14 +90,31 @@ flatpickr("#dateRange", {
 //       const startTime = selectedDates[0].getTime();
 //       const endTime = selectedDates[1].getTime();
 //       const diffDays = Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24));
-//
 //       if (diffDays > 365) {
-//         alert("The maximum allowed date range is 365 days. :(");
-//         instance.clear();
+//         alert("The maximum allowed date range is 365 days. Please select a shorter range.");
+//         instance.clear(); 
 //       }
 //     }
 //   }
 // });
+flatpickr("#dateRange", {
+  mode: "range",
+  dateFormat: "Y-m-d",
+  minDate: allowedMinDate,
+  maxDate: allowedMaxDate,
+  onChange: function(selectedDates, dateStr, instance) {
+    if (selectedDates.length === 2) {
+      const startTime = selectedDates[0].getTime();
+      const endTime = selectedDates[1].getTime();
+      const diffDays = Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24));
+
+      if (diffDays > 365) {
+        alert("The maximum allowed date range is 365 days. :(");
+        instance.clear();
+      }
+    }
+  }
+});
 //
 //
 
@@ -105,9 +123,12 @@ var boxGeoJSON = {
   "type": "Feature",
   "geometry": {
     "type": "Polygon",
-    "coordinates": [[
-     [-76.666177, 39.270404], [-76.666177, 39.298041], [-76.611228, 39.298041], [-76.611228, 39.270404], [-76.666177, 39.270404]
-    ]]
+    // "coordinates": [[
+    //  [-76.666177, 39.270404], [-76.666177, 39.298041], [-76.611228, 39.298041], [-76.611228, 39.270404], [-76.666177, 39.270404]
+    // ]]
+    //
+
+    "coordinates":[[[-76.989824,39.392693],[-76.989824,39.495563],[-76.816735,39.495563],[-76.816735,39.392693],[-76.989824,39.392693]]]
   }
 };
 function forceFetch(){
@@ -130,7 +151,7 @@ fetch("http://localhost:8080/api/submit-gis", {
 
 function setupDemo(){
  document.getElementById("dateRange").value = "2026";
-
+ document.getElementById("year_in").value = "2026";
 
   L.geoJSON(boxGeoJSON, {
     style: {

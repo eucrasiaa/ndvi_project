@@ -30,10 +30,13 @@ func fromYear(year_int int, tile string) []string {
 		Start string
 		End   string
 	}{
+		{"March", "03-01", "03-31"},
 		{"April", "04-01", "04-30"},
 		{"May", "05-01", "05-31"},
 		{"June", "06-01", "06-30"},
 		{"July", "07-01", "07-31"},
+		{"August", "07-01", "07-31"}, // i love my days of hte mopnth!!!
+		{"September", "08-01", "08-30"},
 	}
 
 	var urls []string 
@@ -44,6 +47,7 @@ func fromYear(year_int int, tile string) []string {
 			"https://cmr.earthdata.nasa.gov/search/granules.json?short_name=HLSS30&readable_granule_name[]=*%s*&options[readable_granule_name][pattern]=true&temporal=%s-%sT00:00:00Z,%s-%sT23:59:59Z",
 			tile, year, m.Start, year, m.End,
 		)
+		fmt.Print("--- url: ", apiURL, "-----\n")
 		// apiURL := fmt.Sprintf(
 		// 	"https://cmr.earthdata.nasa.gov/search/granules.json?short_name=HLSS30&readable_granule_name[]=*18STJ*&options[readable_granule_name][pattern]=true&temporal=%s-%sT00:00:00Z,%s-%sT23:59:59Z",
 		// 	year, m.Start, year, m.End,

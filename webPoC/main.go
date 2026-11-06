@@ -52,23 +52,39 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	err := r.ParseForm()
 	if err != nil {
-		http.Error(w, "Bad Request", http.StatusBadRequest)
+		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+  // for debug  sake. tighter dates later is prolly better?
+	justYearStr := r.FormValue("year_only")
+	justYear, err := strconv.Atoi(justYearStr)
+	//  end
 	geometryJson := r.FormValue("geometry")
 	dateStr := r.FormValue("date_range")
+
 	date, err := strconv.Atoi(dateStr)
+	fmt.Print("\n\n\n ===-=== recieved request: \n \n" )
+
 	var geo Geometry
 
 	var err_conv error 
 	var fullMGRS string
 	if err := json.Unmarshal([]byte(geometryJson), &geo); err != nil {
-		http.Error(w, "Invalid geometry JSON structure", http.StatusBadRequest)
+		http.Error(w, "miscontrusted geometry JSON structure", http.StatusBadRequest)
+
+		
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte("Invalid Geometry passed :<  "))
 		return
 	}
 	for _,item := range geo.Coordinates{
 		fmt.Println(item);
 	}
+	// numPoints := len(geo.Coordinates[0]) 
+	// if numPoints > 6 {
+	//    http.Error(w, "Geometry exceeds 5 vertices", http.StatusBadRequest)
+	//    return
+	// }
 	for _, ring := range geo.Coordinates {
 		for _, point := range ring {
 			if len(point) < 2 {
@@ -86,13 +102,17 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fmt.Printf("polygon with %d coordinate points\n", len(geo.Coordinates[0]))
-	fmt.Printf("Date pass: %d\n", date)
+	fmt.Printf("debug jsut as year pass: %d\n", justYear )
+	fmt.Printf("FANCY Date pass: %d\n", date)
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Data successfully parsed!!! Starting execution pipeline..."))
+	// w.WriteHeader(http.StatusOK)
+	w.WriteHeader(http.StatusAccepted)
+	w.Write([]byte("Data successfully parsed!!!  "))
 	
-	
-	urls := fromYear(date, fullMGRS[0:5])
+
+
+	urls := fromYear(justYear, fullMGRS[0:5])
+	// urls := fromYear(date, fullMGRS[0:5])
 
 
 	var wg sync.WaitGroup
@@ -101,8 +121,8 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func(c string) {
 			defer wg.Done()
-			log.Printf("attempting: ./vsdiurl %s", c)	
-			cmd := exec.Command("./vsdiurl", c)
+			log.Printf("attempting: ./bins/vsdiurl %s", c)	
+			cmd := exec.Command("./bins/vsdiurl", c)
 			cmd.Env = os.Environ() 
 			out, err := cmd.CombinedOutput()
 			if err != nil {
@@ -114,18 +134,8 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	wg.Wait() 
-	log.Println("All high-performance C++ matrix processing steps finalized.")
-
-	log/println("Spawning Unsupervised Pythong Machine Learning Clustering Pipeline.")
-
-	mlcmd :=exec.Command("python3", "ml_classify.py", "result.tiff", "ml_classified_output.tiff")
-	mlCmd.Env = os.Environ()
-	mlOut, mlErr := mlCmd.CombinedOutput()
-	if mlErr != nil {
-		log.Pringf("CRITICAL: Python ML module classification execution failed: %v | Details: %s", mlErr, string(mlOut))
-		return
-	}
-	log.Printf("Python Machine Learning Pipeline Successfully Finished: %s", string(mlOut))
-	log.Println("All analytical systems and ML models finished. Ready for next run.")
+	log.Println("All done :)\n\n")
+	//
+	// w.Write([]byte("Execute done!  "))
 }
 

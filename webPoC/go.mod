@@ -1,4 +1,4 @@
-module web/trial1
+module web/gowebserver
 
 go 1.27.1
 
