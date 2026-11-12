@@ -19,39 +19,51 @@
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   </head>
   <body>
-
-    <form id="gisForm" hx-post="/api/submit-gis" hx-target="#result" hx-swap="innerHTML">
-      <div id='mainContainer'>
-        <div id="map"></div>
-
-
-        <label for="dateRange">Pick Year:</label>
-        <select id="year_in" name="year_only">
-        </select>
-
-
-        <div id="submit"> 
-          <button type="submit">Submit!</button>
-        </div>
-        <!-- <input type="text" id="dateRange_yr" name="date_range_yr" placeholder="Select year" readonly> -->
-        <br>
-        <hr>
-        <br>
-
-        <div id="controls" style="margin: 15px 0;">
-          <label for="dateRange">Select Date Range (Max 365 days):</label>
-          <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly>
-        </div>
-        <input type="hidden" id="geoJsonInput" name="geometry">
+    <header>
+      <div class="headerContainer">
+        <h1> title here lol</h1>
       </div>
-    </form>
+    </header>
+
+    <div class="mainMapRegion">
+      <form id="gisForm" hx-post="/api/submit-gis" hx-target="#result" hx-swap="innerHTML" hx-disabled-elt="#submitButton">
+        <!-- forces  trigger off unique element not just a submit type button -->
+        <!-- hx-trigger="change from:#submitInternal">-->
+        <div id='mapMainInnerForm'>
+          <div id="map"></div>
 
 
-    <div id="result"></div> 
+          <label for="dateRange">Pick Year:</label>
+          <select id="year_in" name="year_only">
+          </select>
 
+
+          <label id="submit"  for="submitInternal"> 
+            <!-- <input type="checkbox" id="submitInternal" hidden /> -->
+            <!-- <label id="submitButton" for="submitInternal">submit!</label> -->
+            <button id="submitButton" type="submit">Submit!</button>
+          </label>
+          <!-- <input type="text" id="dateRange_yr" name="date_range_yr" placeholder="Select year" readonly> -->
+          <br>
+          <hr>
+          <br>
+
+          <div id="controls" style="margin: 15px 0;">
+            <label for="dateRange">Select Date Range (Max 365 days):</label>
+            <input type="text" id="dateRange" name="date_range" placeholder="Select dates..." readonly>
+          </div>
+          <input type="hidden" id="geoJsonInput" name="geometry">
+        </div>
+      </form>
+
+    </div> 
+    
+    <div class="resultsAndMisc">
+    <div id="result"></div>
     <div>
       <button onclick="setupDemo()">setup demo</button>
       <button onclick="forceFetch()"> force fetch</button>
+    </div>
     </div>
 
 
