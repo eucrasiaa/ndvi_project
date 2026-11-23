@@ -103,6 +103,15 @@ class combo{
       return true;
     }
 };
+
+
+constexpr int map_to_byte(int value, int max_val) noexcept {
+    if (max_val <= 0) return 0;
+    if( value == -9999) return 0;
+    const std::int64_t v = std::clamp(value, 0, max_val);
+    const std::int64_t m = max_val;
+    return static_cast<int>((v * 255 + (m / 2)) / m);
+}
 int main (int argc, char *argv[]) {
   GDALAllRegister();
  
@@ -112,16 +121,13 @@ int main (int argc, char *argv[]) {
   b2.buildInt();
   b3.buildInt();
   b4.buildInt();
-  int max = -1;
-  for (int i = 0; i<b2.intVec.size(); i++){
-    // std::print("{} \n", b2.intVec[i]);
-    if (b2.intVec[i]>max){
-      max=b2.intVec[i];
-    }
-  }
-  std::print("{}\n", max);
-  return 1;
-  CPLErrorReset();
+
+  int b2max = std::ranges::max(b2.intVec);
+  int b3max = std::ranges::max(b3.intVec);
+  int b4max = std::ranges::max(b4.intVec);
+
+  b2max/=2; b3max/=2; b4max/=2;
+    
   SDL_Init(SDL_INIT_VIDEO);
   auto [w,h] = b2.halfScale();
   SDL_Window* window = SDL_CreateWindow("Streaming Texture", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w,h, 0);
@@ -141,9 +147,17 @@ int main (int argc, char *argv[]) {
   int pitch = w * sizeof(uint32_t);
   for (int y = 0; y < w; ++y) {
     for (int x = 0; x < h; ++x) {
-      uint8_t r = (x + offset) % 256;
-      uint8_t g = (y + offset) % 256;
-      uint8_t b = 128;
+      size_t srcIdx = (y * 2) * b2.width + (x * 2);
+      //02 = blue
+       //03 = green
+      //04 = red
+
+      uint8_t b =  map_to_byte(b2.intVec[srcIdx], b2max); //std::lerp(0, b2max, b2.intVec[srcIdx]);
+      uint8_t g =  map_to_byte(b3.intVec[srcIdx], b3max); //std::lerp(0, b2max, b2.intVec[srcIdx]);
+      uint8_t r =  map_to_byte(b4.intVec[srcIdx], b4max); //std::lerp(0, b2max, b2.intVec[srcIdx]);
+      // uint8_t r = (x + offset) % 256;
+      // uint8_t g = (y + offset) % 256;
+      // uint8_t b = 128;
       pixels[y * w + x] = (255 << 24) | (r << 16) | (g << 8) | b;
     }
   }
