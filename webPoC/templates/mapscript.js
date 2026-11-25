@@ -123,12 +123,9 @@ var boxGeoJSON = {
   "type": "Feature",
   "geometry": {
     "type": "Polygon",
-    // "coordinates": [[
-    //  [-76.666177, 39.270404], [-76.666177, 39.298041], [-76.611228, 39.298041], [-76.611228, 39.270404], [-76.666177, 39.270404]
-    // ]]
-    //
-
-    "coordinates":[[[-76.989824,39.392693],[-76.989824,39.495563],[-76.816735,39.495563],[-76.816735,39.392693],[-76.989824,39.392693]]]
+    "coordinates": [[
+     [-76.666177, 39.270404], [-76.666177, 39.298041], [-76.611228, 39.298041], [-76.611228, 39.270404], [-76.666177, 39.270404]
+    ]]
   }
 };
 function forceFetch(){
@@ -164,3 +161,8 @@ function setupDemo(){
 
   document.getElementById('geoJsonInput').value = JSON.stringify(boxGeoJSON.geometry);
 }
+
+const checkBoxSubmit = document.getElementById("submitButton");
+checkBoxSubmit.addEventListener('change', function() {
+  console.log(checkBoxSubmit.checked)
+})

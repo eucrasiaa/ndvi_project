@@ -24,12 +24,15 @@ struct SDataGroup {
   std::filesystem::path b08Path; // NIR broad - NDWI
   std::filesystem::path b8APath; // NIR narrow - NDWI
   std::filesystem::path b11Path; // SWIR 1
+  std::filesystem::path FmaskPath; // Fmask
+
   std::filesystem::path red(){return b04Path;};
   std::filesystem::path green(){return b03Path;};
   std::filesystem::path blue(){return b02Path;};
   std::filesystem::path NIR_broad(){return b08Path;};
   std::filesystem::path NIR_narrow(){return b8APath;};
   std::filesystem::path SWIR(){return b11Path;};
+  std::filesystem::path FMASK(){return FmaskPath;};
   SDataGroup(const SDataGroup &) = default;
   SDataGroup(SDataGroup &&) = default;
   SDataGroup &operator=(const SDataGroup &) = default;
@@ -58,7 +61,7 @@ struct std::formatter<SDataGroup> {
   auto format(const SDataGroup& obj, std::format_context& ctx) const {
     return std::format_to(
         ctx.out(), 
-        "Date: {} ({}), Tile: {}, B02: {}, B03: {}, B04: {}, B08: {}, B8A: {}, B11: {}", 
+        "Date: {} ({}), Tile: {}, B02: {}, B03: {}, B04: {}, B08: {}, B8A: {}, B11: {}, Fmask: {}", 
         obj.date,
         obj.dateRaw, 
         obj.tile, 
@@ -67,7 +70,8 @@ struct std::formatter<SDataGroup> {
         obj.b04Path.string(),
         obj.b08Path.string(), 
         obj.b8APath.string(), 
-        obj.b11Path.string()
+        obj.b11Path.string(),
+        obj.FmaskPath.string()
         );
   }
 };
@@ -75,7 +79,7 @@ struct std::formatter<SDataGroup> {
 
 enum class BANDS: unsigned int{
   B00=0,
-  B01, B02, B03, B04, B05, B06, B07, B08, B09, B10, B11, B12, B13, B14,
+  B01, B02, B03, B04, B05, B06, B07, B08, B09, B10, B11, B12, B13, B14, FMASK,
   BLAST,
 };
 
@@ -112,7 +116,9 @@ std::optional<fileInfo> splitTitle(std::string_view title);
 // }
 
 
-std::map<std::string, SDataGroup> buildDirData();
+
+std::map<std::string, SDataGroup> buildDirData(std::filesystem::path cacheDirALT = cacheDir);
+// std::map<std::string, SDataGroup> buildDirData();
 // {
 //   std::map<std::string, SDataGroup> toRetMap;
 //   // std::print("path: {}", cacheDir.string());

@@ -15,12 +15,17 @@
 namespace fs = std::filesystem;
 
 
+#define DEBUG 
+
+// #define LOGGING
 
 int main (int argc, char *argv[]) {
   if(argc<2){
     fputs("needs argument",stderr);
     return -1;
   }
+
+  std::print("\t!@!@!@ ARGV: {}\n", argv[1]);
   GDALAllRegister();
   CPLSetConfigOption("GDAL_HTTP_COOKIEFILE", "netscape_cookies.txt"); 
   CPLSetConfigOption("GDAL_HTTP_COOKIEJAR", "nasa_cookies.txt"); 
@@ -37,7 +42,7 @@ int main (int argc, char *argv[]) {
   // B8A NIR narrow: NDWI
   // B11 SWIR 1: NDWI 
   //
-  std::vector<std::string> bandSuffixes = {"B04", "B03", "B02", "B08", "B8A", "B11"};
+  std::vector<std::string> bandSuffixes = {"B04", "B03", "B02", "B08", "B8A", "B11", "Fmask"};
   for (size_t b = 0; b < bandSuffixes.size(); ++b) {
     std::string suffix = bandSuffixes[b];
     std::string remoteURL = pszRemoteURL_BASE + suffix + ".tif";
@@ -51,10 +56,16 @@ int main (int argc, char *argv[]) {
     bool isRemote = false;
 
     if (fs::exists(localFile)) {
+
+#if defined(LOGGING)
       std::print("Using cached band {}: {}\n", suffix, localFile.string());
+#endif 
       activeFilename = localFile.string();
     } else {
+
+// #if defined(LOGGING)
       std::print("Downloading band {} via vsicurl...\n", suffix);
+// #endif
       activeFilename = remoteURL;
       isRemote = true;
     }
@@ -64,7 +75,7 @@ int main (int argc, char *argv[]) {
     // std::print("\n!!Debug  VSICURL got : {} \n\n\n", remoteURL);
     GDALDatasetH hDS = GDALOpenEx(activeFilename.c_str(), GDAL_OF_RASTER, NULL, NULL, NULL);
     if (hDS == NULL) {
-      std::print(stderr, "GDALOpenEx failed for {}: {}\n", suffix, CPLGetLastErrorMsg());
+      std::print(stderr, "GDALOpenEx failed for {}: {}\n", suffix, CPLGetLastErrorMsg()); 
       return 1;
     }
     if (isRemote) {
@@ -73,7 +84,9 @@ int main (int argc, char *argv[]) {
         GDALDatasetH hLocalDS = GDALCreateCopy(hDriver, localFile.string().c_str(), hDS, FALSE, NULL, NULL, NULL);
         if (hLocalDS != NULL) {
           GDALClose(hLocalDS);
+#if defined(LOGGING)
           std::print("Cached {} successfully.\n", suffix);
+#endif
         }
       }
     }
