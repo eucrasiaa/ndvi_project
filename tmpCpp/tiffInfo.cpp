@@ -1,10 +1,15 @@
 /* 
 
 
+g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSDL2 $(sdl2-config --libs) -o tiffInfo tiffInfo.cpp && ./tiffInfo
+
 g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSDL2 -o tiffInfo tiffInfo.cpp
 
 
+g++ -std=c++23 -Iinclude -I/usr/include/gdal $(sdl2-config --cflags) tiffInfo.cpp -o tiffInfo -lSDL2 -lgdal $(sdl2-config --libs) && ./tiffInfo
+
 */
+#define SDL_MAIN_HANDLED
 
 #include <cstdint>
 #include <gdal.h>
@@ -16,6 +21,9 @@ g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSD
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_video.h>
 #include <vector>
+
+#include "../cpp/CacheRead.hpp"
+
 
 auto datasetDeleter = [](GDALDatasetH hDS) {
   if (hDS != nullptr) {
@@ -72,10 +80,10 @@ class combo{
       int a,b;
     };
     intpair halfScale(){
-      if(height%2==0 && width%2==0){
-        return {height/2, width/2};
+      if (height % 2 == 0 && width % 2 == 0) {
+        return {width / 2, height / 2};
       }
-      return {0,0};
+      return {width / 2, height / 2};
     }
   private:
     bool build(GDALDataType type){
@@ -114,13 +122,57 @@ constexpr int map_to_byte(int value, int max_val) noexcept {
 }
 int main (int argc, char *argv[]) {
   GDALAllRegister();
+    SDL_SetMainReady(); 
  
-  combo b2(b2TiffPath);
-  combo b3(b3TiffPath);
-  combo b4(b4TiffPath);
+
+  std::map<std::string, SDataGroup> groupedData = buildDirData();
+  for (const auto& [name, structy] : groupedData) {
+    std::print("!! {}: matched to {}\n", name, structy);
+  }
+
+
+reboot:
+  std::print("\n\n\n\n");
+  size_t i = 0;
+  for (const auto& [key, value] : groupedData) {
+    std::cout << (i + 1) << ") Date: " << value.date << "\n";
+    ++i;
+  }
+
+  int choice = 0;
+  SDataGroup selected; 
+  std::cout << "\nPick a num (1-" << groupedData.size() << "): ";
+  if (std::cin >> choice && choice >= 1 && choice <= static_cast<int>(groupedData.size())) {
+    auto it = groupedData.begin();
+    std::advance(it, choice - 1);
+    selected = it->second; 
+  } else {
+    fputs("\nInvalid choice. Exiting application.\n", stderr);
+    goto reboot;
+  }
+
+  // if(argc<2){
+  //   // fputs("needs argument",stderr);
+  //
+  //
+  // }
+ 
+  std::print("path picked: {}\n", selected);
+
+  combo b2(selected.b02Path.c_str());
+  combo b3(selected.b03Path.c_str());
+  combo b4(selected.b04Path.c_str());
+  // combo b2(b2TiffPath);
+  // combo b3(b3TiffPath);
+  // combo b4(b4TiffPath);
   b2.buildInt();
   b3.buildInt();
   b4.buildInt();
+
+
+  double geoTransforms[6];
+  bool bHasGeoTransform = (b2.dataset->GetGeoTransform(geoTransforms) == CE_None);
+  std::print("{} top left-x  Long\n {} W-E resolution (px width)\n {} row res \n {} top-left y Lat\n {} col rot \n {} N-S resolution (px height)\n" ,geoTransforms[0], geoTransforms[1], geoTransforms[2], geoTransforms[3], geoTransforms[4], geoTransforms[5] );
 
   int b2max = std::ranges::max(b2.intVec);
   int b3max = std::ranges::max(b3.intVec);
@@ -139,12 +191,43 @@ int main (int argc, char *argv[]) {
 
 
   bool running = true;
+  bool needsRedraw = true;
   SDL_Event event;
   int offset = 0;
+  double zoom = 0.5;
+  const double minZoom = 0.5;
+  const double maxZoom = 8.0;
 
-
-  std::vector<uint32_t> pixels(w * h, 0xFF000000); // Fill with solid black
+  std::vector<uint32_t> pixels(w * h, 0xFF000000); 
   int pitch = w * sizeof(uint32_t);
+  int offsetX = 0;
+  int offsetY = 0;
+
+
+ auto clampCamera = [&]() {
+        int visibleSrcW = static_cast<int>(w / zoom);
+        int visibleSrcH = static_cast<int>(h / zoom);
+        int maxOffsetX = std::max(0, b2.width - visibleSrcW);
+        int maxOffsetY = std::max(0, b2.height - visibleSrcH);
+        offsetX = std::clamp(offsetX, 0, maxOffsetX);
+        offsetY = std::clamp(offsetY, 0, maxOffsetY);
+    };
+ auto applyZoom = [&](double factor) {
+        double oldZoom = zoom;
+        zoom = std::clamp(zoom * factor, minZoom, maxZoom);
+        if (zoom == oldZoom) return;
+
+        // Keep the center pixel of the screen stationary while zooming
+        int centerSrcX = offsetX + static_cast<int>((w / 2.0) / oldZoom);
+        int centerSrcY = offsetY + static_cast<int>((h / 2.0) / oldZoom);
+
+        offsetX = centerSrcX - static_cast<int>((w / 2.0) / zoom);
+        offsetY = centerSrcY - static_cast<int>((h / 2.0) / zoom);
+        clampCamera();
+    };
+  const int panStep = 50;
+  const int maxOffsetX = std::max(0, b2.width - w);
+  const int maxOffsetY = std::max(0, b2.height - h);
   for (int y = 0; y < w; ++y) {
     for (int x = 0; x < h; ++x) {
       size_t srcIdx = (y * 2) * b2.width + (x * 2);
@@ -165,11 +248,108 @@ int main (int argc, char *argv[]) {
   SDL_RenderClear(renderer);
   SDL_RenderCopy(renderer, texture, nullptr, nullptr);
   SDL_RenderPresent(renderer);
-  while (running) {
-    while (SDL_PollEvent(&event)) {
-      if (event.type == SDL_QUIT) running = false;
+ while (running) {
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_QUIT) {
+                running = false;
+            } else if (event.type == SDL_KEYDOWN) {
+                // Scale pan step so arrow keys move ~10% of the visible screen regardless of zoom
+                int panStepX = std::max(1, static_cast<int>((w / zoom) * 0.1));
+                int panStepY = std::max(1, static_cast<int>((h / zoom) * 0.1));
+
+                switch (event.key.keysym.sym) {
+                    case SDLK_RIGHT: offsetX += panStepX; needsRedraw = true; break;
+                    case SDLK_LEFT:  offsetX -= panStepX; needsRedraw = true; break;
+                    case SDLK_DOWN:  offsetY += panStepY; needsRedraw = true; break;
+                    case SDLK_UP:    offsetY -= panStepY; needsRedraw = true; break;
+
+                    // Zoom In (+ or =) / Zoom Out (-) / Reset (0)
+                    case SDLK_EQUALS:
+                    case SDLK_KP_PLUS:  applyZoom(1.5); needsRedraw = true; break;
+                    case SDLK_MINUS:
+                    case SDLK_KP_MINUS: applyZoom(1.0 / 1.5); needsRedraw = true; break;
+                    case SDLK_0:        zoom = 0.5; offsetX = 0; offsetY = 0; needsRedraw = true; break;
+
+                    case SDLK_ESCAPE:   running = false; break;
+                }
+                clampCamera();
+            }
+        }
+
+        if (needsRedraw) {
+            // Update window title so you always know where you are looking
+            std::string title = std::format(
+                "TIFF Viewer | Zoom: {:.2f}x | Top-Left: ({}, {}) | Size: {}x{}",
+                zoom, offsetX, offsetY, b2.width, b2.height
+            );
+            SDL_SetWindowTitle(window, title.c_str());
+
+            for (int y = 0; y < h; ++y) {
+                int srcY = std::min(b2.height - 1, offsetY + static_cast<int>(y / zoom));
+                for (int x = 0; x < w; ++x) {
+                    int srcX = std::min(b2.width - 1, offsetX + static_cast<int>(x / zoom));
+                    size_t srcIdx = static_cast<size_t>(srcY) * b2.width + srcX;
+
+                    uint8_t b = map_to_byte(b2.intVec[srcIdx], b2max);
+                    uint8_t g = map_to_byte(b3.intVec[srcIdx], b3max);
+                    uint8_t r = map_to_byte(b4.intVec[srcIdx], b4max);
+
+                    pixels[y * w + x] = (0xFFu << 24) | (r << 16) | (g << 8) | b;
+                }
+            }
+
+            SDL_UpdateTexture(texture, nullptr, pixels.data(), pitch);
+            SDL_RenderClear(renderer);
+            SDL_RenderCopy(renderer, texture, nullptr, nullptr);
+            SDL_RenderPresent(renderer);
+            needsRedraw = false;
+        }
+
+        SDL_Delay(16);
     }
-  }
+
+  // while (running) {
+  //   while (SDL_PollEvent(&event)) {
+  //     if (event.type == SDL_QUIT) {
+  //       running = false;
+  //     } else if (event.type == SDL_KEYDOWN) {
+  //       switch (event.key.keysym.sym) {
+  //         case SDLK_RIGHT: offsetX += panStep; needsRedraw = true; break;
+  //         case SDLK_LEFT:  offsetX -= panStep; needsRedraw = true; break;
+  //         case SDLK_DOWN:  offsetY += panStep; needsRedraw = true; break;
+  //         case SDLK_UP:    offsetY -= panStep; needsRedraw = true; break;
+  //         case SDLK_ESCAPE: running = false; break;
+  //       }
+  //       offsetX = std::clamp(offsetX, 0, maxOffsetX);
+  //       offsetY = std::clamp(offsetY, 0, maxOffsetY);
+  //     }
+  //   }
+  //
+  //   if (needsRedraw) {
+  //     for (int y = 0; y < h; ++y) {
+  //       for (int x = 0; x < w; ++x) {
+  //         size_t srcIdx = static_cast<size_t>(y + offsetY) * b2.width + (x + offsetX);
+  //         uint8_t b = map_to_byte(b2.intVec[srcIdx], b2max);
+  //         uint8_t g = map_to_byte(b3.intVec[srcIdx], b3max);
+  //         uint8_t r = map_to_byte(b4.intVec[srcIdx], b4max);
+  //         pixels[y * w + x] = (0xFFu << 24) | (r << 16) | (g << 8) | b;
+  //       }
+  //     }
+  //
+  //     SDL_UpdateTexture(texture, nullptr, pixels.data(), pitch);
+  //     SDL_RenderClear(renderer);
+  //     SDL_RenderCopy(renderer, texture, nullptr, nullptr);
+  //     SDL_RenderPresent(renderer);
+  //     needsRedraw = false;
+  //   }
+  //
+  //   SDL_Delay(16);
+  // }
+  // while (running) {
+  //   while (SDL_PollEvent(&event)) {
+  //     if (event.type == SDL_QUIT) running = false;
+  //   }
+  // }
   SDL_DestroyTexture(texture);
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
@@ -217,8 +397,16 @@ int writeToTif(){
   std::vector<std::int16_t> dataAsInt;
   std::vector<float> dataAsFloat;
 
-  // double adfGeoTransform[6];
-  // bool bHasGeoTransform = (gdalDataset->GetGeoTransform(adfGeoTransform) == CE_None);
+  double geoTransforms[6];
+  bool bHasGeoTransform = (gdalDataset->GetGeoTransform(geoTransforms) == CE_None);
+  std::print("{} top left-x  Long\n {} W-E resolution (px width)\n {} row res \n {} top-left y Lat\n {} col rot \n {} N-S resolution (px height)\n" ,geoTransforms[0], geoTransforms[1], geoTransforms[2], geoTransforms[3], geoTransforms[4], geoTransforms[5] );
+  // gt[0] = Top-left X coordinate (Easting / Longitude)
+  // gt[1] = W-E pixel resolution (pixel width)
+  // gt[2] = Row rotation (typically 0)
+  // gt[3] = Top-left Y coordinate (Northing / Latitude)
+  // gt[4] = Column rotation (typically 0)
+  // gt[5] = N-S pixel resolution (pixel height, usually negative)
+
   // const OGRSpatialReference* poSRS = gdalDataset->GetSpatialRef();
   GDALRasterBand* band2band = gdalDataset->GetRasterBand(1);
   std::vector<int16_t> band2Data(static_cast<size_t>(width) * height);
@@ -254,8 +442,8 @@ int writeToTif(){
       );
 
   double adfGeoTransform[6];
-  if (gdalDataset->GetGeoTransform(adfGeoTransform) == CE_None) {
-    copiedVer->SetGeoTransform(adfGeoTransform);
+  if (gdalDataset->GetGeoTransform(geoTransforms) == CE_None) {
+    copiedVer->SetGeoTransform(geoTransforms);
   }
   copiedVer->SetProjection(gdalDataset->GetProjectionRef());
 
