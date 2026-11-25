@@ -112,7 +112,9 @@ std::optional<fileInfo> splitTitle(std::string_view title);
 // }
 
 
-std::map<std::string, SDataGroup> buildDirData();
+
+std::map<std::string, SDataGroup> buildDirData(std::filesystem::path cacheDirALT = cacheDir);
+// std::map<std::string, SDataGroup> buildDirData();
 // {
 //   std::map<std::string, SDataGroup> toRetMap;
 //   // std::print("path: {}", cacheDir.string());

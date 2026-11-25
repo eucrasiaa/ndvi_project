@@ -122,20 +122,38 @@ constexpr int map_to_byte(int value, int max_val) noexcept {
 }
 int main (int argc, char *argv[]) {
   GDALAllRegister();
-    SDL_SetMainReady(); 
+  SDL_SetMainReady(); 
+
+
+
+  std::filesystem::path targetPath = std::filesystem::current_path(); 
+
+  if (argc > 1) {
+    std::error_code ec;
+    std::filesystem::path candidate(argv[1]);
+    if (std::filesystem::exists(candidate, ec) && !ec && std::filesystem::is_directory(candidate, ec)) {
+      targetPath = candidate;
+    }
+  }
+  std::print("using: {}", targetPath.c_str());
+  std::map<std::string, SDataGroup> groupedData = buildDirData(targetPath);
+ 
+  // std::print("path picked: {}\n", selected);
+
+  // std::string pszRemoteURL_BASE(selected.b02Path);
+  // std::string pszRemoteURL_BASE(argv[1]);
  
 
-  std::map<std::string, SDataGroup> groupedData = buildDirData();
-  for (const auto& [name, structy] : groupedData) {
-    std::print("!! {}: matched to {}\n", name, structy);
-  }
+  // for (const auto& [name, structy] : groupedData) {
+  //   std::print("!! {}: matched to {}\n", name, structy);
+  // }
 
 
 reboot:
   std::print("\n\n\n\n");
   size_t i = 0;
   for (const auto& [key, value] : groupedData) {
-    std::cout << (i + 1) << ") Date: " << value.date << "\n";
+    std::cout << (i + 1) << ") Tile: "<< value.tile << " ->  Date: " << value.date << "\n";
     ++i;
   }
 

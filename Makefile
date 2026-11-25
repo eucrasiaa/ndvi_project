@@ -9,6 +9,9 @@ CXXFLAGS += -MMD -MP
 OBJ_DIR  := obj
 
 TIFFVIS_OBJS := $(OBJ_DIR)/cpp/CacheRead.o $(OBJ_DIR)/cpp/NDVI_NDWI.o
+
+
+TIFFVISALT_OBJS := $(OBJ_DIR)/cpp/CacheRead.o
 DEPS         := $(TIFFVIS_OBJS:.o=.d)
 # SRCS     := $(wildcard *.cpp) $(wildcard src/*.cpp)
 # OBJS      := $(patsubst %.cpp, $(OBJ_DIR)/%.o, $(SRCS))
@@ -21,8 +24,20 @@ LDFLAGS  += -L/ucrt64/lib -L/usr/lib -lgdal
 .DEFAULT_GOAL := noSDL
 
 #sdl2
-tiffvis: CXXFLAGS += `sdl2-config --cflags`
-tiffvis: LDFLAGS += `sdl2-config --libs` 
+SDL2_CFLAGS := $(shell sdl2-config --cflags)
+SDL2_LDFLAGS := $(shell sdl2-config --libs)
+
+tiffvis: CXXFLAGS += $(SDL2_CFLAGS)
+tiffvis: LDFLAGS += $(SDL2_LDFLAGS)
+
+tiffVisAlt: CXXFLAGS += $(SDL2_CFLAGS)
+tiffVisAlt: LDFLAGS += $(SDL2_LDFLAGS)
+
+# tiffvis: CXXFLAGS += `sdl2-config --cflags`
+# tiffvis: LDFLAGS += `sdl2-config --libs` 
+
+
+
 # optimize: CXXFLAGS += -g -O2 -flto -march=native 
 # optimize: $(TARGET)
 # release: CXXFLAGS += -O2 -flto -march=native -finline-small-functions
@@ -40,6 +55,11 @@ vsdicurl:
 tiffvis: $(TIFFVIS_OBJS)
 	@mkdir -p bins
 	$(CXX) $(CXXFLAGS) $(INCLUDES) ./cpp/tiffVisualizer.cpp $(TIFFVIS_OBJS) -o ./bins/tiffVisualizer $(LDFLAGS)
+
+tiffVisAlt: $(TIFFVISALT_OBJS)
+	@mkdir -p bins
+	$(CXX) $(CXXFLAGS) $(INCLUDES) ./tmpCpp/tiffInfo.cpp $(TIFFVIS_OBJS) -o ./bins/tiffInfo $(LDFLAGS)
+
 
 $(OBJ_DIR)/cpp/%.o: cpp/%.cpp
 	@mkdir -p $(dir $@)

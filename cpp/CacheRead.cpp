@@ -6,7 +6,7 @@
 #include <ranges>
 #include <map>
 
-#define DEBUG
+// #define DEBUG
 #if defined(DEBUG) 
 #include <print>
 #endif
@@ -17,12 +17,21 @@ std::optional<fileInfo> splitTitle(std::string_view title){
   std::print("splitting - {}: \n",title);
 #endif
   //HLS.S30.T18STJ.2026111T155711.v2.0.B02.tif
-  auto tokens = title | std::views::split('.') | std::ranges::to<std::vector<std::string>>();
+  std::string filename = std::filesystem::path(title).filename().string(); 
+  auto tokens = filename | std::views::split('.') | std::ranges::to<std::vector<std::string>>();
+  if (tokens.size() != 8 || tokens[0] != "HLS") {
+        return std::nullopt;
+    }
   try{
+#if defined(DEBUG)
+    for (auto [idx, tok] : std::views::enumerate(tokens)) {
+      std::print("{}: {}\n", idx, tok);
+    } 
+#endif
     return fileInfo {
       .date = tokens[3],
-        .tile = tokens[2],
-        .band = tokens[6],
+      .tile = tokens[2],
+      .band = tokens[6],
     };
   } catch (const std::exception& e) {
 #if defined(DEBUG) 
@@ -37,11 +46,11 @@ std::optional<fileInfo> splitTitle(std::string_view title){
 }
 
 
-std::map<std::string, SDataGroup> buildDirData(){
+std::map<std::string, SDataGroup> buildDirData(std::filesystem::path cacheDirALT){
   std::map<std::string, SDataGroup> toRetMap;
   // std::print("path: {}", cacheDir.string());
   // return toRetMap;
-  auto dirView = std::views::all(std::filesystem::recursive_directory_iterator(cacheDir));
+  auto dirView = std::views::all(std::filesystem::recursive_directory_iterator(cacheDirALT));
   try {
     for (const std::filesystem::directory_entry& entry : dirView) {
       if (!entry.is_regular_file() || (entry.path().extension() != ".tiff" && entry.path().extension() != ".tif") ) {
@@ -61,6 +70,8 @@ std::map<std::string, SDataGroup> buildDirData(){
       if (!toRetMap.contains(splitted->date)) { 
         // toRetMap[splitted->date] = SDataGroup{ .dateRaw = splitted->date };
         toRetMap[splitted->date] = SDataGroup(splitted->date);
+
+        toRetMap[splitted->date].tile = splitted->tile;
       }
       if (filename.find("B02") != std::string::npos) {
         toRetMap[splitted->date].b02Path = workingPath;
