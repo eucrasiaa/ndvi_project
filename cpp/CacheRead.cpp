@@ -92,6 +92,10 @@ std::map<std::string, SDataGroup> buildDirData(std::filesystem::path cacheDirALT
       else if (filename.find("B11") != std::string::npos) {
         toRetMap[splitted->date].b11Path = workingPath;
       }
+      else if (filename.find("Fmask") != std::string::npos) {
+        toRetMap[splitted->date].FmaskPath = workingPath;
+      }
+
       // if(entry.is_regular_file()) {
       //   if(entry.path().extension() == ".tiff"){
       //     tiffs.push_back(entry);

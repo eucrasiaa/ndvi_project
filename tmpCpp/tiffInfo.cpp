@@ -1,14 +1,15 @@
 /* 
 
 
-g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSDL2 $(sdl2-config --libs) -o tiffInfo tiffInfo.cpp && ./tiffInfo
+   g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSDL2 $(sdl2-config --libs) -o tiffInfo tiffInfo.cpp && ./tiffInfo
 
-g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSDL2 -o tiffInfo tiffInfo.cpp
+   g++ $(sdl2-config --cflags) -std=c++23 -Iinclude -I/usr/include/gdal -lgdal -lSDL2 -o tiffInfo tiffInfo.cpp
 
 
-g++ -std=c++23 -Iinclude -I/usr/include/gdal $(sdl2-config --cflags) tiffInfo.cpp -o tiffInfo -lSDL2 -lgdal $(sdl2-config --libs) && ./tiffInfo
+   g++ -std=c++23 -Iinclude -I/usr/include/gdal $(sdl2-config --cflags) tiffInfo.cpp -o tiffInfo -lSDL2 -lgdal $(sdl2-config --libs) && ./tiffInfo
 
 */
+#include <gdal_geotransform.h>
 #define SDL_MAIN_HANDLED
 
 #include <cstdint>
@@ -45,6 +46,7 @@ const char* b4TiffPath  = "../new_cache/HLS.S30.T18SUJ.2026227T155819.v2.0.B04.t
 const char* b8TiffPath  = "../new_cache/HLS.S30.T18SUJ.2026227T155819.v2.0.B08.tif";
 const char* b8aTiffPath = "../new_cache/HLS.S30.T18SUJ.2026227T155819.v2.0.B8A.tif";
 const char* b11TiffPath = "../new_cache/HLS.S30.T18SUJ.2026227T155819.v2.0.B11.tif";
+
 
 template <typename T>
 concept StringLike = std::convertible_to<T, std::string_view>;
@@ -114,11 +116,11 @@ class combo{
 
 
 constexpr int map_to_byte(int value, int max_val) noexcept {
-    if (max_val <= 0) return 0;
-    if( value == -9999) return 0;
-    const std::int64_t v = std::clamp(value, 0, max_val);
-    const std::int64_t m = max_val;
-    return static_cast<int>((v * 255 + (m / 2)) / m);
+  if (max_val <= 0) return 0;
+  if( value == -9999) return 0;
+  const std::int64_t v = std::clamp(value, 0, max_val);
+  const std::int64_t m = max_val;
+  return static_cast<int>((v * 255 + (m / 2)) / m);
 }
 int main (int argc, char *argv[]) {
   GDALAllRegister();
@@ -137,12 +139,12 @@ int main (int argc, char *argv[]) {
   }
   std::print("using: {}", targetPath.c_str());
   std::map<std::string, SDataGroup> groupedData = buildDirData(targetPath);
- 
+
   // std::print("path picked: {}\n", selected);
 
   // std::string pszRemoteURL_BASE(selected.b02Path);
   // std::string pszRemoteURL_BASE(argv[1]);
- 
+
 
   // for (const auto& [name, structy] : groupedData) {
   //   std::print("!! {}: matched to {}\n", name, structy);
@@ -174,12 +176,59 @@ reboot:
   //
   //
   // }
- 
+
   std::print("path picked: {}\n", selected);
 
   combo b2(selected.b02Path.c_str());
   combo b3(selected.b03Path.c_str());
   combo b4(selected.b04Path.c_str());
+
+
+
+
+
+
+  const OGRSpatialReference * spref = b2.dataset->GetSpatialRef();
+  std::print("spacial ref: {},  EPGS: {} \n", spref->GetName(), spref->GetEPSGGeogCS());
+  //
+  //src being the input coordinates from website, WGS 84 (EPSG:4326) -> is why 
+  //
+  constexpr int WGS_84_EPGS_CODE = 4326;
+  OGRSpatialReference srcSRS;
+  srcSRS.importFromEPSG(WGS_84_EPGS_CODE);
+  srcSRS.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER); // -> ensures [Lon, Lat]
+
+
+  const OGRSpatialReference* rawSpref = b2.dataset->GetSpatialRef();
+  // clone to let us mess with it w/o worries ? ig seems good practice
+  OGRSpatialReference* dstSRS = rawSpref->Clone();
+  dstSRS->SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER); // -> ensures [Easting, Northing]
+  OGRCoordinateTransformation* WGS_84_TO_GEOTIFF_CT = OGRCreateCoordinateTransformation(&srcSRS, dstSRS);
+  if (!WGS_84_TO_GEOTIFF_CT) {
+    std::print(stderr,"Transformation failed!\n");
+    OGRSpatialReference::DestroySpatialReference(dstSRS);
+    return 1;
+  }
+  //demo box data
+  std::vector<double> xEasting = { -76.666177, -76.666177, -76.611228, -76.611228, -76.666177 };
+  std::vector<double> yNorthing = {  39.270404,  39.298041,  39.298041,  39.270404,  39.270404 };
+
+  if (WGS_84_TO_GEOTIFF_CT->Transform(xEasting.size(), xEasting.data(), yNorthing.data())) {
+    for (size_t i = 0; i < xEasting.size(); ++i) {
+      std::print("Point {}: Easting = {:.2f} m, Northing = {:.2f} m\n", i, xEasting[i], yNorthing[i]);
+    }
+  }
+  // TODO review cleanup practices
+  // Clean up GDAL  
+  OCTDestroyCoordinateTransformation(WGS_84_TO_GEOTIFF_CT);
+  OGRSpatialReference::DestroySpatialReference(dstSRS);
+
+
+  // dstSRS.importFromEPSG(32618);
+  // dstSRS.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER); //  [Easting, Northing]
+  // OGRCoordinateTransformation *poCT = OGRCreateCoordinateTransformation(&srcSRS, &dstSRS);
+
+
   // combo b2(b2TiffPath);
   // combo b3(b3TiffPath);
   // combo b4(b4TiffPath);
@@ -187,17 +236,75 @@ reboot:
   b3.buildInt();
   b4.buildInt();
 
-
   double geoTransforms[6];
+  // gt[0] = top-left X (300000), gt[1] = pixel width (30), gt[2] = row rotation (0)
+  // gt[3] = top-left Y (4400040), gt[4] = col rotation (0), gt[5] = pixel height (-30)
   bool bHasGeoTransform = (b2.dataset->GetGeoTransform(geoTransforms) == CE_None);
+  if(!bHasGeoTransform){
+    fputs("geotransform massive failure?\n",stderr);
+    return 1;
+  }
   std::print("{} top left-x  Long\n {} W-E resolution (px width)\n {} row res \n {} top-left y Lat\n {} col rot \n {} N-S resolution (px height)\n" ,geoTransforms[0], geoTransforms[1], geoTransforms[2], geoTransforms[3], geoTransforms[4], geoTransforms[5] );
+
+  //invert is to convert (Easting, Northing) -> (Col, Row)
+  double invGeoTransforms[6];
+  if (!GDALInvGeoTransform(geoTransforms, invGeoTransforms)) {
+    fputs("GeoTransform is not invertible\n !! err ", stderr);
+    return 1;
+  }
+
+  // geoJson ->(in place)-> projected vertexes -> NOW pixel coordinates  
+  std::vector<double> cols(xEasting.size());
+  std::vector<double> rows(yNorthing.size());
+  for (size_t i = 0; i < xEasting.size(); ++i) {
+    GDALApplyGeoTransform(invGeoTransforms, xEasting[i], yNorthing[i], &cols[i], &rows[i]);
+    std::print("Point {}: Col = {:.2f}, Row = {:.2f}\n", i, cols[i], rows[i]);
+  }
+
+
+  //bounds clamped to img bounds
+  int rasterXSize = b2.dataset->GetRasterXSize();
+  int rasterYSize = b2.dataset->GetRasterYSize();
+
+  auto [rawMinCol, rawMaxCol] = std::ranges::minmax(cols);
+  auto [rawMinRow, rawMaxRow] = std::ranges::minmax(rows);
+
+  int minCol = std::clamp(static_cast<int>(std::floor(rawMinCol)), 0, rasterXSize);
+  int maxCol = std::clamp(static_cast<int>(std::ceil(rawMaxCol)),  0, rasterXSize);
+  int minRow = std::clamp(static_cast<int>(std::floor(rawMinRow)), 0, rasterYSize);
+  int maxRow = std::clamp(static_cast<int>(std::ceil(rawMaxRow)),  0, rasterYSize);
+
+  int windowWidth  = maxCol - minCol;
+  int windowHeight = maxRow - minRow;
+
+
+  if (windowWidth <= 0 || windowHeight <= 0) {
+    fputs("no overlap with tile and passed in box?",stderr);
+    return 1;
+  }
+
+  std::print("Pixel Window -> XOff: {}, YOff: {}, Width: {}, Height: {}\n", minCol, minRow, windowWidth, windowHeight);
+
+  // std::vector<float> pixelBuffer(windowWidth * windowHeight);
+  // CPLErr err = band->RasterIO(
+  //     GF_Read,
+  //     minCol, minRow,             // Top-left pixel offset in GeoTIFF
+  //     windowWidth, windowHeight,  // Size of window to read
+  //     pixelBuffer.data(),         // Destination C++ buffer
+  //     windowWidth, windowHeight,  // Buffer dimensions
+  //     GDT_Float32,                // Output data type (adjust to match your band, e.g., GDT_UInt16)
+  //     0, 0                        // Default pixel/line spacing
+  //     );
+
+
+
 
   int b2max = std::ranges::max(b2.intVec);
   int b3max = std::ranges::max(b3.intVec);
   int b4max = std::ranges::max(b4.intVec);
 
   b2max/=2; b3max/=2; b4max/=2;
-    
+
   SDL_Init(SDL_INIT_VIDEO);
   auto [w,h] = b2.halfScale();
   SDL_Window* window = SDL_CreateWindow("Streaming Texture", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w,h, 0);
@@ -222,43 +329,71 @@ reboot:
   int offsetY = 0;
 
 
- auto clampCamera = [&]() {
-        int visibleSrcW = static_cast<int>(w / zoom);
-        int visibleSrcH = static_cast<int>(h / zoom);
-        int maxOffsetX = std::max(0, b2.width - visibleSrcW);
-        int maxOffsetY = std::max(0, b2.height - visibleSrcH);
-        offsetX = std::clamp(offsetX, 0, maxOffsetX);
-        offsetY = std::clamp(offsetY, 0, maxOffsetY);
-    };
- auto applyZoom = [&](double factor) {
-        double oldZoom = zoom;
-        zoom = std::clamp(zoom * factor, minZoom, maxZoom);
-        if (zoom == oldZoom) return;
+  auto clampCamera = [&]() {
+    int visibleSrcW = static_cast<int>(w / zoom);
+    int visibleSrcH = static_cast<int>(h / zoom);
+    int maxOffsetX = std::max(0, b2.width - visibleSrcW);
+    int maxOffsetY = std::max(0, b2.height - visibleSrcH);
+    offsetX = std::clamp(offsetX, 0, maxOffsetX);
+    offsetY = std::clamp(offsetY, 0, maxOffsetY);
+  };
+  auto applyZoom = [&](double factor) {
+    double oldZoom = zoom;
+    zoom = std::clamp(zoom * factor, minZoom, maxZoom);
+    if (zoom == oldZoom) return;
+    //stationary center
+    int centerSrcX = offsetX + static_cast<int>((w / 2.0) / oldZoom);
+    int centerSrcY = offsetY + static_cast<int>((h / 2.0) / oldZoom);
 
-        // Keep the center pixel of the screen stationary while zooming
-        int centerSrcX = offsetX + static_cast<int>((w / 2.0) / oldZoom);
-        int centerSrcY = offsetY + static_cast<int>((h / 2.0) / oldZoom);
+    offsetX = centerSrcX - static_cast<int>((w / 2.0) / zoom);
+    offsetY = centerSrcY - static_cast<int>((h / 2.0) / zoom);
+    clampCamera();
+  };
 
-        offsetX = centerSrcX - static_cast<int>((w / 2.0) / zoom);
-        offsetY = centerSrcY - static_cast<int>((h / 2.0) / zoom);
-        clampCamera();
-    };
+  auto focusOnBoundingBox = [&](int minCol, int minRow, int boxW, int boxH) {
+
+    if (boxW <= 0 || boxH <= 0) return;
+    // int squareSideLen = std::max(boxW, boxH);
+
+    constexpr double padding = 1.1;
+    double squareSideLen = std::max(boxW, boxH) * padding;
+    // double zoomX = static_cast<double>(w) / boxW;
+    // double zoomY = static_cast<double>(h) / boxH;
+    // zoom = std::clamp(std::min(zoomX, zoomY), minZoom, maxZoom);
+    int viewSize = w; 
+    zoom = std::clamp(static_cast<double>(viewSize) / squareSideLen, minZoom, maxZoom);
+
+    // Center the camera on the bounding box midpoint
+    int boxCenterX = minCol + boxW / 2;
+    int boxCenterY = minRow + boxH / 2;
+
+
+    double halfVisibleSpan = (viewSize / 2.0) / zoom;
+    offsetX = static_cast<int>(std::round(boxCenterX - halfVisibleSpan));
+    offsetY = static_cast<int>(std::round(boxCenterY - halfVisibleSpan));
+    // offsetX = boxCenterX - static_cast<int>((w / 2.0) / zoom);
+    // offsetY = boxCenterY - static_cast<int>((h / 2.0) / zoom);
+
+    clampCamera();
+  };
   const int panStep = 50;
   const int maxOffsetX = std::max(0, b2.width - w);
   const int maxOffsetY = std::max(0, b2.height - h);
+
+  focusOnBoundingBox(minCol, minRow, windowWidth, windowHeight);
   for (int y = 0; y < w; ++y) {
     for (int x = 0; x < h; ++x) {
       size_t srcIdx = (y * 2) * b2.width + (x * 2);
       //02 = blue
-       //03 = green
+      //03 = green
       //04 = red
 
       uint8_t b =  map_to_byte(b2.intVec[srcIdx], b2max); //std::lerp(0, b2max, b2.intVec[srcIdx]);
       uint8_t g =  map_to_byte(b3.intVec[srcIdx], b3max); //std::lerp(0, b2max, b2.intVec[srcIdx]);
       uint8_t r =  map_to_byte(b4.intVec[srcIdx], b4max); //std::lerp(0, b2max, b2.intVec[srcIdx]);
-      // uint8_t r = (x + offset) % 256;
-      // uint8_t g = (y + offset) % 256;
-      // uint8_t b = 128;
+                                                          // uint8_t r = (x + offset) % 256;
+                                                          // uint8_t g = (y + offset) % 256;
+                                                          // uint8_t b = 128;
       pixels[y * w + x] = (255 << 24) | (r << 16) | (g << 8) | b;
     }
   }
@@ -266,65 +401,80 @@ reboot:
   SDL_RenderClear(renderer);
   SDL_RenderCopy(renderer, texture, nullptr, nullptr);
   SDL_RenderPresent(renderer);
- while (running) {
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                running = false;
-            } else if (event.type == SDL_KEYDOWN) {
-                // Scale pan step so arrow keys move ~10% of the visible screen regardless of zoom
-                int panStepX = std::max(1, static_cast<int>((w / zoom) * 0.1));
-                int panStepY = std::max(1, static_cast<int>((h / zoom) * 0.1));
+  while (running) {
+    while (SDL_PollEvent(&event)) {
+      if (event.type == SDL_QUIT) {
+        running = false;
+      } else if (event.type == SDL_KEYDOWN) {
+        // Scale pan step so arrow keys move ~10% of the visible screen regardless of zoom
+        int panStepX = std::max(1, static_cast<int>((w / zoom) * 0.1));
+        int panStepY = std::max(1, static_cast<int>((h / zoom) * 0.1));
 
-                switch (event.key.keysym.sym) {
-                    case SDLK_RIGHT: offsetX += panStepX; needsRedraw = true; break;
-                    case SDLK_LEFT:  offsetX -= panStepX; needsRedraw = true; break;
-                    case SDLK_DOWN:  offsetY += panStepY; needsRedraw = true; break;
-                    case SDLK_UP:    offsetY -= panStepY; needsRedraw = true; break;
+        switch (event.key.keysym.sym) {
+          case SDLK_RIGHT: offsetX += panStepX; needsRedraw = true; break;
+          case SDLK_LEFT:  offsetX -= panStepX; needsRedraw = true; break;
+          case SDLK_DOWN:  offsetY += panStepY; needsRedraw = true; break;
+          case SDLK_UP:    offsetY -= panStepY; needsRedraw = true; break;
 
-                    // Zoom In (+ or =) / Zoom Out (-) / Reset (0)
-                    case SDLK_EQUALS:
-                    case SDLK_KP_PLUS:  applyZoom(1.5); needsRedraw = true; break;
-                    case SDLK_MINUS:
-                    case SDLK_KP_MINUS: applyZoom(1.0 / 1.5); needsRedraw = true; break;
-                    case SDLK_0:        zoom = 0.5; offsetX = 0; offsetY = 0; needsRedraw = true; break;
+                           // Zoom In (+ or =) / Zoom Out (-) / Reset (0)
+          case SDLK_EQUALS:
+          case SDLK_KP_PLUS:  applyZoom(1.5); needsRedraw = true; break;
+          case SDLK_MINUS:
+          case SDLK_KP_MINUS: applyZoom(1.0 / 1.5); needsRedraw = true; break;
+          case SDLK_0:        zoom = 0.5; offsetX = 0; offsetY = 0; needsRedraw = true; break;
 
-                    case SDLK_ESCAPE:   running = false; break;
-                }
-                clampCamera();
-            }
+          case SDLK_ESCAPE:   running = false; break;
         }
-
-        if (needsRedraw) {
-            // Update window title so you always know where you are looking
-            std::string title = std::format(
-                "TIFF Viewer | Zoom: {:.2f}x | Top-Left: ({}, {}) | Size: {}x{}",
-                zoom, offsetX, offsetY, b2.width, b2.height
-            );
-            SDL_SetWindowTitle(window, title.c_str());
-
-            for (int y = 0; y < h; ++y) {
-                int srcY = std::min(b2.height - 1, offsetY + static_cast<int>(y / zoom));
-                for (int x = 0; x < w; ++x) {
-                    int srcX = std::min(b2.width - 1, offsetX + static_cast<int>(x / zoom));
-                    size_t srcIdx = static_cast<size_t>(srcY) * b2.width + srcX;
-
-                    uint8_t b = map_to_byte(b2.intVec[srcIdx], b2max);
-                    uint8_t g = map_to_byte(b3.intVec[srcIdx], b3max);
-                    uint8_t r = map_to_byte(b4.intVec[srcIdx], b4max);
-
-                    pixels[y * w + x] = (0xFFu << 24) | (r << 16) | (g << 8) | b;
-                }
-            }
-
-            SDL_UpdateTexture(texture, nullptr, pixels.data(), pitch);
-            SDL_RenderClear(renderer);
-            SDL_RenderCopy(renderer, texture, nullptr, nullptr);
-            SDL_RenderPresent(renderer);
-            needsRedraw = false;
-        }
-
-        SDL_Delay(16);
+        clampCamera();
+      }
     }
+
+    if (needsRedraw) {
+      // Update window title so you always know where you are looking
+      std::string title = std::format(
+          "TIFF Viewer | Zoom: {:.2f}x | Top-Left: ({}, {}) | Size: {}x{}",
+          zoom, offsetX, offsetY, b2.width, b2.height
+          );
+      SDL_SetWindowTitle(window, title.c_str());
+      for (int y = 0; y < h; ++y) {
+
+        int srcY = std::min(b2.height - 1, offsetY + static_cast<int>(y / zoom));
+        for (int x = 0; x < w; ++x) {
+
+          int srcX = std::min(b2.width - 1, offsetX + static_cast<int>(x / zoom));
+          size_t srcIdx = static_cast<size_t>(srcY) * b2.width + srcX;
+
+          uint8_t b = map_to_byte(b2.intVec[srcIdx], b2max);
+          uint8_t g = map_to_byte(b3.intVec[srcIdx], b3max);
+          uint8_t r = map_to_byte(b4.intVec[srcIdx], b4max);
+          int border = std::max(1, static_cast<int>(2.0 / zoom));
+          bool inBoxX = (srcX >= minCol && srcX <= minCol + windowWidth);
+          bool inBoxY = (inBoxX && (srcY >= minRow && srcY <= minRow + windowHeight));
+          if (inBoxX && inBoxY) {
+            // Thickness in source pixels (scales cleanly with zoom)
+            int border = std::max(1, static_cast<int>(2.0 / zoom)); 
+            bool onEdge = (srcX < minCol + border || srcX > minCol + windowWidth - border ||
+                srcY < minRow + border || srcY > minRow + windowHeight - border);
+            if (onEdge) {
+              pixels[y * w + x] = 0xFF00FFFF;
+              continue;
+            }
+          }
+          // if (srcX >= minCol && srcX <= minCol + windowWidth &&
+          //     srcY >= minRow && srcY <= minRow + windowHeight) {
+          pixels[y * w + x] = (0xFFu << 24) | (r << 16) | (g << 8) | b;
+        }
+      }
+
+      SDL_UpdateTexture(texture, nullptr, pixels.data(), pitch);
+      SDL_RenderClear(renderer);
+      SDL_RenderCopy(renderer, texture, nullptr, nullptr);
+      SDL_RenderPresent(renderer);
+      needsRedraw = false;
+    }
+
+    SDL_Delay(16);
+  }
 
   // while (running) {
   //   while (SDL_PollEvent(&event)) {

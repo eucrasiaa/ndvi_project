@@ -9,9 +9,11 @@ CXXFLAGS += -MMD -MP
 OBJ_DIR  := obj
 
 TIFFVIS_OBJS := $(OBJ_DIR)/cpp/CacheRead.o $(OBJ_DIR)/cpp/NDVI_NDWI.o
-
-
 TIFFVISALT_OBJS := $(OBJ_DIR)/cpp/CacheRead.o
+
+
+
+
 DEPS         := $(TIFFVIS_OBJS:.o=.d)
 # SRCS     := $(wildcard *.cpp) $(wildcard src/*.cpp)
 # OBJS      := $(patsubst %.cpp, $(OBJ_DIR)/%.o, $(SRCS))

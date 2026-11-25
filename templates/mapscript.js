@@ -162,7 +162,7 @@ function setupDemo(){
   document.getElementById('geoJsonInput').value = JSON.stringify(boxGeoJSON.geometry);
 }
 
-const checkBoxSubmit = document.getElementById("submitInternal");
+const checkBoxSubmit = document.getElementById("submitButton");
 checkBoxSubmit.addEventListener('change', function() {
   console.log(checkBoxSubmit.checked)
 })
