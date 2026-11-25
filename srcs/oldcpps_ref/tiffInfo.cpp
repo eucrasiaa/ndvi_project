@@ -23,7 +23,7 @@
 #include <SDL2/SDL_video.h>
 #include <vector>
 
-#include "../cpp/CacheRead.hpp"
+#include "CacheRead.hpp"
 
 
 auto datasetDeleter = [](GDALDatasetH hDS) {

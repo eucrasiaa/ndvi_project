@@ -24,6 +24,8 @@ int main (int argc, char *argv[]) {
     fputs("needs argument",stderr);
     return -1;
   }
+
+  std::print("\t!@!@!@ ARGV: {}\n", argv[1]);
   GDALAllRegister();
   CPLSetConfigOption("GDAL_HTTP_COOKIEFILE", "netscape_cookies.txt"); 
   CPLSetConfigOption("GDAL_HTTP_COOKIEJAR", "nasa_cookies.txt"); 

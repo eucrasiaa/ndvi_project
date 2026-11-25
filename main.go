@@ -3,19 +3,23 @@ package main
 //https://pkg.go.dev/github.com/tzneal/coordconv#section-readme
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"html/template"
-	"net/http" 
-	"encoding/json"
 	"log"
-	"strconv"
+	"net/http"
 	"os"
 	"os/exec"
-	"sync"
-	// "://github.com" 
+	"strconv"
+	// "sync"
+
+	// "://github.com"
 	"github.com/golang/geo/s2"
 	"github.com/tzneal/coordconv"
 )
+
+var downloadSem = make(chan struct{}, 2)
 type Geometry struct {
 	Type        string        `json:"type"`
 	Coordinates [][][]float64 `json:"coordinates"`
@@ -104,26 +108,61 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	urls := fromYear(justYear, fullMGRS[0:5])
 	// urls := fromYear(date, fullMGRS[0:5])
 
-
-	var wg sync.WaitGroup
-
-	for _, cmdStr := range urls {
-		wg.Add(1)
-		go func(c string) {
-			defer wg.Done()
-			log.Printf("attempting: ./bins/vsdiurl %s", c)	
-			cmd := exec.Command("./bins/vsdiurl", c)
-			cmd.Env = os.Environ() 
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-    		log.Printf("error on %s: %v | Details: %s", c, err, string(out))
-				return
-			}
-			log.Printf("output: %s", string(out))
-		}(cmdStr) 
+	if err := fetchGranules(r.Context(), urls); err != nil {
+		log.Printf("Download failed: %v", err)
+		http.Error(w, "Failed to fetch granules", http.StatusInternalServerError)
+		return
 	}
-
-	wg.Wait() 
+	log.Println("All commands finished. Ready for next run.")
+	// var wg sync.WaitGroup
+	//
+	// for _, cmdStr := range urls {
+	// 	wg.Add(1)
+	// 	go func(c string) {
+	// 		defer wg.Done()
+	// 		log.Printf("attempting: ./bins/vsdiurl %s", c)	
+	// 		cmd := exec.Command("./bins/vsicurl", c)
+	// 		cmd.Env = os.Environ() 
+	// 		out, err := cmd.CombinedOutput()
+	// 		if err != nil {
+	//    		log.Printf("error on %s: %v | Details: %s", c, err, string(out))
+	// 			return
+	// 		}
+	// 		log.Printf("output: %s", string(out))
+	// 	}(cmdStr) 
+	// }
+	//
+	// wg.Wait() 
 	log.Println("All commands finished. Ready for next run.")
 }
 
+func fetchGranules(ctx context.Context, urls []string) error {
+	if len(urls) == 0 {
+		return nil
+	}
+
+	// Acquire semaphore slot (respecting HTTP request cancellation)
+	select {
+	case downloadSem <- struct{}{}:
+		defer func() { <-downloadSem }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+
+	log.Printf("batch fetching %d granules via ./bins/vsicurl", len(urls))
+
+	// Pass all URLs as argv[1..N] in one process launch
+	cmd := exec.CommandContext(ctx, "./bins/vsicurl", urls...)
+	cmd.Env = os.Environ()
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("batch error: %v | Details: %s", err, string(out))
+		return fmt.Errorf("vsicurl batch failed: %w", err)
+	}
+
+	if len(out) > 0 {
+		log.Printf("output: %s", string(out))
+	}
+	return nil
+}
