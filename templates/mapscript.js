@@ -52,7 +52,12 @@ map.on('pm:create', (e) => {
   }
   currentLayer = e.layer;
 
-  const geoJsonData = e.layer.toGeoJSON();
+  //const geoJsonData = e.layer.toGeoJSON();
+
+  // fixed size optimizations for parsing later!
+  const geoJsonData = e.layer.toGeoJSON(6);
+  
+
   boxBox = geoJsonData.geometry;
   console.log('Shape drawn!', geoJsonData);
   document.getElementById('geoJsonInput').value = JSON.stringify(geoJsonData.geometry);

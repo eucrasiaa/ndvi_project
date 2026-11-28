@@ -9,20 +9,7 @@ DEPFLAGS += -MMD -MP
 OBJ_DIR  := obj
 
 
-OLD_TIFFVIS_NAMES    := CacheRead NDVI_NDWI tiffVisualizer
-OLD_TIFFINFO_NAMES := CacheRead tiffInfo
-
-OLD_TIFFVIS_OBJS     := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(OLD_TIFFVIS_NAMES)))
-OLD_TIFFINFO_OBJS  := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(OLD_TIFFINFO_NAMES)))
-DEPS             := $(addprefix $(OBJ_DIR)/deps/,$(addsuffix .d,$(sort $(OLD_TIFFVIS_NAMES) $(OLD_TIFFINFO_NAMES))))
-
-debugInfo:
-	@echo OLD_TIFFVIS_OBJS $(OLD_TIFFVIS_OBJS)
-	@echo OLD_TIFFINFO_NAMES $(OLD_TIFFINFO_NAMES)
-	@echo DEPS $(DEPS)
-
-
- 
+SRCD:=./src/
 
 #gdal 
 INCLUDES += -Iinclude -I/ucrt64/include/gdal -I/usr/include/gdal
@@ -48,10 +35,40 @@ go: $
 goBuild:
 	go build -o bins/gowebserver
 
- 
-vsicurl:  ./srcs/vsicurl.hpp 
-	$(CXX) $(CXXFLAGS) $(INCLUDES) ./srcs/vsicurl.cpp -o ./bins/vsdiurl  $(LDFLAGS) 
 
+
+# SRCS := $(wildcard srcs/*.cpp)
+SRCS := tiffCrop.cpp main.cpp
+R_OBJS := $(patsubst srcs/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
+revis: $(R_OBJS)
+	$(CXX) $(CXXFLAGS) $^ -o ./bins/main $(LDFLAGS)
+
+vsicurl: $(OBJ_DIR)/vsicurl.o
+	$(CXX) $(CXXFLAGS) $^ -o ./bins/$@ $(LDFLAGS)
+
+# vsicurl: $(OBJ_DIR)/vsicurl.o
+# 	$(CXX) $(CXXFLAGS) $^ -o ./bins/$@ $(LDFLAGS)
+
+# $(TARGET): $(OBJS)
+# 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDFLAGS)
+# vsicurl:  ./srcs/vsicurl.hpp 
+# 	$(CXX) $(CXXFLAGS) $(INCLUDES) ./srcs/vsicurl.cpp -o ./bins/vsdiurl  $(LDFLAGS) 
+
+
+
+OLD_TIFFVIS_NAMES    := CacheRead NDVI_NDWI tiffVisualizer
+OLD_TIFFINFO_NAMES := CacheRead tiffInfo
+
+OLD_TIFFVIS_OBJS     := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(OLD_TIFFVIS_NAMES)))
+OLD_TIFFINFO_OBJS  := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(OLD_TIFFINFO_NAMES)))
+DEPS             := $(addprefix $(OBJ_DIR)/deps/,$(addsuffix .d,$(sort $(OLD_TIFFVIS_NAMES) $(OLD_TIFFINFO_NAMES))))
+
+debugInfo:
+	@echo OLD_TIFFVIS_OBJS $(OLD_TIFFVIS_OBJS)
+	@echo OLD_TIFFINFO_NAMES $(OLD_TIFFINFO_NAMES)
+	@echo DEPS $(DEPS)
+
+ 
 o_vsdicurl: 
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(LDFLAGS) ./srcs/oldcpps_ref/vsicurl_via_url.cpp -o ./bins/o_vsdiurl 
 
@@ -82,7 +99,7 @@ $(OBJ_DIR)/%.o: %.cpp
 # 	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
 -include $(DEPS)
-# tiffvis: CacheRead.o NDVI_NDWI.o
+# tiffvis: CacheRead.o NDVI_NDWI.o	
 # 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(LDFLAGS) ./cpp/ ./cpp/tiffVisualizer.cpp -o ./bins/tiffVisualizer
 
 
