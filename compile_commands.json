@@ -1,0 +1,41 @@
+[
+  {
+    "file": "srcs/tiffCrop.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-Wall",
+      "srcs/tiffCrop.cpp",
+      "-o",
+      "./bins/main"
+    ],
+    "directory": "/home/willc/Projects/School/SoC668/webPoC",
+    "output": "./bins/main"
+  },
+  {
+    "file": "srcs/tiffFileUtils.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-Wall",
+      "srcs/tiffFileUtils.cpp",
+      "-o",
+      "./bins/main"
+    ],
+    "directory": "/home/willc/Projects/School/SoC668/webPoC",
+    "output": "./bins/main"
+  },
+  {
+    "file": "srcs/main.cpp",
+    "arguments": [
+      "/usr/bin/clang++",
+      "-std=c++23",
+      "-Wall",
+      "srcs/main.cpp",
+      "-o",
+      "./bins/main"
+    ],
+    "directory": "/home/willc/Projects/School/SoC668/webPoC",
+    "output": "./bins/main"
+  }
+]

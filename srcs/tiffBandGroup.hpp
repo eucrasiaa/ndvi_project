@@ -4,18 +4,6 @@
 #include <chrono>
 #include <filesystem>
 #include <utility>
-#include <ranges>
-
-
-namespace wFileUtils{ 
-  const std::filesystem::path cacheDir = "./new_cache";
-  struct fileInfo{
-    std::string date;
-    std::string tile;
-    std::string band;
-  };
-  std::optional<fileInfo> int_splitTitle(std::string_view title);
-} // namespace
 
 #define HLS_BAND(b_short, b_long, b_name) \
   b_short, b_long = b_short, b_name = b_short
@@ -36,6 +24,9 @@ enum class HLS : std::size_t {
   HLS_BAND(Fmask, Band_Fmask, QA_Mask),
   COUNT
 };
+#undef HLS_BAND
+
+
 
 // namespace internalidxlogic{
 //   template <typename T>
@@ -58,27 +49,19 @@ class tiffBandGroup {
     // jesus ok so.
     //
     template <typename Self>
-    //this Self&& self   -> deducing self! basically. converts the invis this into a real this we can do ops on(?)
-    // basically. i can write 4 overloads to the [] operator &, const&, &&, and const&& in one go!
-    // nodiscard because it returns possibly the ref so. dont drop it, no except b/c it wont throw
-    //  group[HLS::Red] = "path/to/B04.tif";
-    [[nodiscard]] constexpr auto&& operator[](this Self&& self, HLS band) noexcept{
-      // forward used as part of the library auto&& where we dont know if its an l or r value incoming
-      //paths_ is an array, std:: underlying where HLS is an underlying size_t initialized to the COUNT in the enum, so they match size
-      return std::forward<Self>(self).paths_[std::to_underlying(band)];
-    }
-
+      //this Self&& self   -> deducing self! basically. converts the invis this into a real this we can do ops on(?)
+      // basically. i can write 4 overloads to the [] operator &, const&, &&, and const&& in one go!
+      // nodiscard because it returns possibly the ref so. dont drop it, no except b/c it wont throw
+      //  group[HLS::Red] = "path/to/B04.tif";
+      [[nodiscard]] constexpr auto&& operator[](this Self&& self, HLS band) noexcept{
+        // forward used as part of the library auto&& where we dont know if its an l or r value incoming
+        //paths_ is an array, std:: underlying where HLS is an underlying size_t initialized to the COUNT in the enum, so they match size
+        return std::forward<Self>(self).paths_[std::to_underlying(band)];
+      }
     template <typename Self>
       [[nodiscard]] constexpr auto&& at(this Self&& self, HLS band) noexcept {
         return std::forward<Self>(self).paths_[std::to_underlying(band)];
       }
-    // {
-    //   return std::forward<Self>(self).paths_[std::to_underlying(band)];
-    // }
-
-
-
-
     //    [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
 #define SHORTHAND(name, Enum) \
     [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
@@ -92,16 +75,13 @@ class tiffBandGroup {
 #undef SHORTHAND
 
 
-    [[nodiscard]] bool hasBand(HLS band) const noexcept;
-    // {
-    //     return !(*this)[band].empty();
-    // }
+      [[nodiscard]] bool hasBand(HLS band) const noexcept {
+        return !(*this)[band].empty();
+      }
     template <typename... Bands>
-    [[nodiscard]] bool hasBands(Bands... bands) const noexcept;
-    // {
-    //   return (has_band(bands) && ...);
-    // }
-
+      [[nodiscard]] bool hasBands(Bands... bands) const noexcept {
+        return (has_band(bands) && ...);
+      }
 
     // struct SlotProxy {
     //   tiffBandGroup& parent;
@@ -130,18 +110,18 @@ class tiffBandGroup {
     };
 
     template <std::unsigned_integral arrIdx>
-    SlotProxy operator()(arrIdx idx) & {
+      SlotProxy operator()(arrIdx idx) & {
         return SlotProxy{*this, static_cast<std::size_t>(idx)};
-    }
+      }
     SlotProxy operator()(HLS band) & {
-        return SlotProxy{*this, static_cast<std::size_t>(std::to_underlying(band))};
+      return SlotProxy{*this, static_cast<std::size_t>(std::to_underlying(band))};
     }
 
 
     template <std::convertible_to<std::string_view> pathType>
-    tiffBandGroup& operator()(pathType path) & {
-      
-    }
+      tiffBandGroup& operator()(pathType path) & {
+
+      }
     // //lval overload
     // template <std::unsigned_integral arrIdx>
     // tiffBandGroup& operator()(arrIdx idx) & {
@@ -177,7 +157,7 @@ class tiffBandGroup {
 
   private:
     std::array<std::filesystem::path, bandCount> paths_{};
-    size_t _INT_BUILDER_IDX = 0;
+    // size_t _INT_BUILDER_IDX = 0;
     /*
        std::filesystem::path b02Path; // blue
        std::filesystem::path b03Path; // green
@@ -262,7 +242,6 @@ struct std::formatter<std::unique_ptr<tiffBandGroup>> : std::formatter<tiffBandG
 
 
 
-std::vector<tiffBandGroup> buildDirData(std::filesystem::path cacheDirALT=wFileUtils::cacheDir);
 
 
 // std::map<std::string, SDataGroup> buildDirData(std::filesystem::path cacheDirALT){

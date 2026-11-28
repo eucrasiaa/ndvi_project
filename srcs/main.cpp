@@ -1,6 +1,6 @@
 #include "tiffCrop.hpp"
 #include <print>
-#include "tiffBandGroup.hpp"
+#include "tiffFileUtils.hpp"
 int main (int argc, char *argv[]) {
 
   
@@ -10,8 +10,19 @@ int main (int argc, char *argv[]) {
   auto a = tiffBandGroup();
   auto vp = buildVecPair(demo);
 
-  a(HLS::Blue)<<"1"<<"2"<<"3"<<HLS::NIR_Narrow<<"agee";
-  std::print("parsed: {}", vp);
-  std::print("yea {}",a );
+
+  std::vector<tiffBandGroup> v;
+  // a(HLS::Blue)<<"1"<<"2"<<"3"<<HLS::NIR_Narrow<<"agee";
+  if(argc > 1){
+    v=wFileUtils::buildDirData(argv[1]);
+  }
+  else{
+    v=wFileUtils::buildDirData();
+  }
+  for (const auto& el : v){
+    std::print("ent: {}\n", el);
+  }
+  // std::print("parsed: {}", vp);
+  // std::print("yea {}",a );
   return 0;
 }
