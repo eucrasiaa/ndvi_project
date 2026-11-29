@@ -1,7 +1,6 @@
 #pragma once
-#include <array>
+#include "VecPair.hpp"
 #include <span>
-#include <format>
 #include <expected>
 #include <gdal_dataset.h>
 // #include 
@@ -9,64 +8,53 @@ struct Coord {
   double lon;
   double lat;
 };
-struct VecPair {
-  std::array<double, 5> first;
-  std::array<double, 5> second;
-};
-template<>
-struct std::formatter<VecPair, char> {
-  enum class howToPrint{
-    BOTH,
-    ONLY_FIRST,
-    ONLY_SECOND
-  };
-  howToPrint parseFormat = howToPrint::BOTH;
-  constexpr auto parse(std::format_parse_context& ctx) {
-    auto it = ctx.begin();
-    if (it == ctx.end())
-      return it;
-    if (*it == '0'){ 
-      parseFormat = howToPrint::ONLY_FIRST;
-      ++it;
-    }
-    else if (*it == '1'){
-      parseFormat = howToPrint::ONLY_SECOND;
-      ++it;
-    }
-    if (it != ctx.end() && *it != '}')
-      throw std::format_error("Invalid format args for VecPair.");
-    return it;
+
+
+struct SRSDeleter {
+  void operator()(OGRSpatialReference* p) const {
+    if (p) OGRSpatialReference::DestroySpatialReference(p);
   }
-  template<class FmtContext>
-    auto format(const VecPair& pair, FmtContext& ctx) const {
-      switch (parseFormat) {
-        case howToPrint::ONLY_FIRST:
-          return std::format_to(ctx.out(), "{}", pair.first);
-        case howToPrint::ONLY_SECOND:
-          return std::format_to(ctx.out(), "{}", pair.second);
-        case howToPrint::BOTH:
-        default:
-          return std::format_to(ctx.out(), "({}, {})", pair.first, pair.second);
-      }
-    }
-
+};
+struct CTDeleter {
+  void operator()(OGRCoordinateTransformation* p) const {
+    if (p) OGRCoordinateTransformation::DestroyCT(p);
+  }
 };
 
 
+// core in-place mutator! cause gdal does it in place, only run that when safe to actually in-place
+// span<double>? can catch VecPair + DynVecPair all the same no copy overhead basically :)
+std::expected<void, std::string_view> transformInPlace( OGRCoordinateTransformation& ct, std::span<double> x, std::span<double> y);
+// lovely joy kind 
+inline std::expected<void, std::string_view> transformInPlace(OGRCoordinateTransformation& ct, VecPair& out){return transformInPlace(ct, out.first, out.second);}
+inline std::expected<void, std::string_view> transformInPlace(OGRCoordinateTransformation& ct, DynVecPair& out){return transformInPlace(ct, out.first, out.second);}
+// std::expected<void, std::string_view> transformInPlace(OGRCoordinateTransformation& ct, VecPair& out);
 
-// handles input strings
-VecPair buildVecPair(std::string_view input);
- 
 
-
-//all map to this one 
-std::expected<VecPair, std::string_view> transformInPlace( OGRCoordinateTransformation& ct, VecPair& out);
-
-// PUBLIC MAIN ONE!
-std::expected<VecPair, std::string_view> convertCoordinates( OGRCoordinateTransformation& ct, const VecPair& pair); 
+// all of these are the quick fixed length ones for vecpair, always prefered!
+// PUBLIC MAIN ONE! give the user the default of keeping both. (does a copy!)
+std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, const VecPair& pair); 
 // alt publics 
-std::expected<VecPair, std::string_view> convertCoordinates( OGRCoordinateTransformation& ct, std::span<const double, 5> x, std::span<const double, 5> y);
-std::expected<VecPair, std::string_view> convertCoordinates(OGRCoordinateTransformation& ct, std::span<const double, 10> xy);
+std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, std::span<const double, 5> x, std::span<const double, 5> y);
+std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, std::span<const double, 10> xy);
 
+//all dynamics fall under here
+std::expected<DynVecPair, std::string_view> transform(OGRCoordinateTransformation& ct, std::span<const double> x, std::span<const double> y);
 // only interal? so 
 // inline void inter_skipdelims(const char*& ptr, const char* end);
+
+// always will be safe cause to even have a GDALDataset, we can trust in drivers having been already registered
+// data sets are the HLS ones, which in this case will be destination! 
+// treat the src as the passed in coordinates (unless otherwise?) 
+// [[nodiscard]] std::unique_ptr<OGRCoordinateTransformation, CTDeleter> getCTFromDataset(GDALDataset& ds);
+[[nodiscard]] std::expected<std::unique_ptr<OGRCoordinateTransformation, CTDeleter>, std::string_view> getCTFromDataset(const GDALDataset& ds);
+
+// in case i need to worry abt C version?
+[[nodiscard]] inline std::expected<std::unique_ptr<OGRCoordinateTransformation, CTDeleter>, std::string_view> getCTFromDataset(GDALDatasetH hDS) {
+  if (!hDS) {
+    return std::unexpected("Null dataset handle");
+  }
+  return getCTFromDataset(*GDALDataset::FromHandle(hDS));  
+  // return getCTFromDataset(GDALDataset::FromHandle(hDS));
+}
+

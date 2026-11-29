@@ -4,6 +4,8 @@
 #include <chrono>
 #include <filesystem>
 #include <utility>
+#include <iterator>
+#include <ranges>
 
 #define HLS_BAND(b_short, b_long, b_name) \
   b_short, b_long = b_short, b_name = b_short
@@ -58,10 +60,16 @@ class tiffBandGroup {
         //paths_ is an array, std:: underlying where HLS is an underlying size_t initialized to the COUNT in the enum, so they match size
         return std::forward<Self>(self).paths_[std::to_underlying(band)];
       }
+    // just let std::array do the bounds check logic and exept! 
     template <typename Self>
-      [[nodiscard]] constexpr auto&& at(this Self&& self, HLS band) noexcept {
-        return std::forward<Self>(self).paths_[std::to_underlying(band)];
+      [[nodiscard]] constexpr auto&& at(this Self&& self, HLS band) {
+        return std::forward<Self>(self).paths_.at(std::to_underlying(band));
       }
+    template <typename Self>
+      [[nodiscard]] constexpr auto&& at(this Self&& self,std::size_t idx) {
+        return std::forward<Self>(self).paths_.at(idx);
+      }
+
     //    [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
 #define SHORTHAND(name, Enum) \
     [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
@@ -80,7 +88,7 @@ class tiffBandGroup {
       }
     template <typename... Bands>
       [[nodiscard]] bool hasBands(Bands... bands) const noexcept {
-        return (has_band(bands) && ...);
+        return (hasBand(bands) && ...);
       }
 
     // struct SlotProxy {
@@ -95,9 +103,12 @@ class tiffBandGroup {
     struct SlotProxy {
       tiffBandGroup& parent;
       std::size_t idx;
+
+      // consider letting it silent fail?
+      template <std::convertible_to<std::string_view> pathType>
       // seq
-      SlotProxy operator<<(std::string_view val) && {
-        parent.paths_[idx] = val;
+      SlotProxy operator<<(pathType val) && {
+        parent.paths_.at(idx) = val; // let array handle the bounds lol
         return SlotProxy{parent, idx + 1};
       }
 
@@ -119,9 +130,10 @@ class tiffBandGroup {
 
 
     template <std::convertible_to<std::string_view> pathType>
-      tiffBandGroup& operator()(pathType path) & {
-
+      SlotProxy operator()(pathType path) & {
+        return SlotProxy{*this, 0}<<path;
       }
+    
     // //lval overload
     // template <std::unsigned_integral arrIdx>
     // tiffBandGroup& operator()(arrIdx idx) & {
@@ -154,6 +166,16 @@ class tiffBandGroup {
     // }
     // '<,'>s/\v^(\s+)&\s.+\& ([^(]+).+\[(.*)\].*$/\1SHORTHAND(\2,\3)
     //'<,'>s/.\+& \([^(]*\)().\+\[\(.*\)\].*$/SHORTHAND(\1,\2)
+    auto begin(this auto&& self) { return self.paths_.begin(); }
+    auto end(this auto&& self)   { return self.paths_.end(); }
+    auto cbegin() const { return paths_.cbegin(); }
+    auto cend()   const { return paths_.cend(); }
+    // oops was rval possibly before
+    auto reversed(this auto& self) {
+      return self.paths_ | std::views::reverse;
+    }
+
+
 
   private:
     std::array<std::filesystem::path, bandCount> paths_{};

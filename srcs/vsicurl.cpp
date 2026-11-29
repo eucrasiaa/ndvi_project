@@ -8,7 +8,7 @@
 #include <gdal.h>
 #include <gdal_dataset.h>
 #include <gdal_frmts.h>
-
+#include "internalTiffToolsInit.hpp"
 
 namespace fs = std::filesystem;
 
@@ -101,7 +101,7 @@ int main(int argc, char* argv[]) {
   CPLSetConfigOption("GDAL_HTTP_HEADERS", token.c_str());
 
   std::error_code ec;
-  fs::create_directories(DEFAULT_CACHE, ec);
+  fs::create_directories(VSICURL_MAIN_DEFAULT_CACHE, ec);
   std::vector<tiffQueueEnt> queue;
 
   // build queue with all the stringmanip stuff 
@@ -118,7 +118,7 @@ int main(int argc, char* argv[]) {
       std::string filename = baseName;
       filename += suffix;
       filename += ".tif";
-      fs::path localFile = fs::path(DEFAULT_CACHE) / (filename);
+      fs::path localFile = fs::path(VSICURL_MAIN_DEFAULT_CACHE) / (filename);
       if (fs::exists(localFile, ec) && fs::file_size(localFile, ec) > 0) {
         continue;
       }

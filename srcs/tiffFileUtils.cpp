@@ -14,7 +14,6 @@
 namespace wFileUtils{
   std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT) {
     std::map<std::string, tiffBandGroup> groupMap;
-
     try {
       for (const auto& entry : std::filesystem::recursive_directory_iterator(cacheDirALT)) {
         if (!entry.is_regular_file() || entry.is_symlink()) continue;
@@ -45,12 +44,10 @@ namespace wFileUtils{
     } catch (const std::filesystem::filesystem_error& e) {
       std::print(stderr, "Major Filesystem walk error! {}", e.what());
     }
-
     if (groupMap.empty()) {
       std::print(stderr, "No TIFFs found.");
       return {};
     }
-
     // move to vec lvalue rvalue
     std::vector<tiffBandGroup> datasets;
     datasets.reserve(groupMap.size());

@@ -12,7 +12,6 @@
 #endif
 
 std::optional<fileInfo> splitTitle(std::string_view title){
-
 #if defined(DEBUG) 
   std::print("splitting - {}: \n",title);
 #endif
