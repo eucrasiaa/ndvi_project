@@ -48,27 +48,51 @@ class tiffBandGroup {
     std::chrono::year_month_day date{};
 
     tiffBandGroup() = default;
-    // jesus ok so.
+    // jesus ok so. really cool! not actually what i need ig lol
     //
-    template <typename Self>
+    // template <typename Self>
       //this Self&& self   -> deducing self! basically. converts the invis this into a real this we can do ops on(?)
       // basically. i can write 4 overloads to the [] operator &, const&, &&, and const&& in one go!
       // nodiscard because it returns possibly the ref so. dont drop it, no except b/c it wont throw
       //  group[HLS::Red] = "path/to/B04.tif";
-      [[nodiscard]] constexpr auto&& operator[](this Self&& self, HLS band) noexcept{
+      // [[nodiscard]] constexpr auto&& operator[](this Self&& self, HLS band) noexcept{
         // forward used as part of the library auto&& where we dont know if its an l or r value incoming
         //paths_ is an array, std:: underlying where HLS is an underlying size_t initialized to the COUNT in the enum, so they match size
-        return std::forward<Self>(self).paths_[std::to_underlying(band)];
+        // return std::forward_like<Self>(self).paths_[std::to_underlying(band)];
+      // }
+      [[nodiscard]] constexpr std::filesystem::path& operator[](HLS band) noexcept {
+        return paths_[std::to_underlying(band)];
+      }
+
+      [[nodiscard]] constexpr const std::filesystem::path& operator[](HLS band) const noexcept {
+        return paths_[std::to_underlying(band)];
+      }
+
+
+      [[nodiscard]] constexpr std::filesystem::path& at(HLS band) {
+        return paths_.at(std::to_underlying(band));
+      }
+
+      [[nodiscard]] constexpr const std::filesystem::path& at(HLS band) const {
+        return paths_.at(std::to_underlying(band));
+      }
+
+      [[nodiscard]] constexpr std::filesystem::path& at(std::size_t idx) {
+        return paths_.at(idx);
+      }
+
+      [[nodiscard]] constexpr const std::filesystem::path& at(std::size_t idx) const {
+        return paths_.at(idx);
       }
     // just let std::array do the bounds check logic and exept! 
-    template <typename Self>
-      [[nodiscard]] constexpr auto&& at(this Self&& self, HLS band) {
-        return std::forward<Self>(self).paths_.at(std::to_underlying(band));
-      }
-    template <typename Self>
-      [[nodiscard]] constexpr auto&& at(this Self&& self,std::size_t idx) {
-        return std::forward<Self>(self).paths_.at(idx);
-      }
+    // template <typename Self>
+    //   [[nodiscard]] constexpr auto&& at(this Self&& self, HLS band) {
+    //     return std::forward<Self>(self).paths_.at(std::to_underlying(band));
+    //   }
+    // template <typename Self>
+    //   [[nodiscard]] constexpr auto&& at(this Self&& self,std::size_t idx) {
+    //     return std::forward<Self>(self).paths_.at(idx);
+    //   }
 
     //    [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
 #define SHORTHAND(name, Enum) \
@@ -100,10 +124,20 @@ class tiffBandGroup {
     //     return parent; // group(0) << "a" (1) << "b"
     //   }
     // };
+    
+    // gimic builder:
+    // obj(idx) << "path"
+    // 
+    // chainable, auto incs:
+    //  obj(idx)<< "pathidx" << "pathidx+1" 
+    //  obj(idx)<< "pathidx" << int idx2 << "pathidx2"
+    //  can also skip ()
+    //  obj<<#idx ...
     struct SlotProxy {
       tiffBandGroup& parent;
       std::size_t idx;
 
+      // both of these critically use the && cause slotproxy should NOT exist outside of an rvalue temp thing
       // consider letting it silent fail?
       template <std::convertible_to<std::string_view> pathType>
       // seq
@@ -118,8 +152,16 @@ class tiffBandGroup {
         SlotProxy operator<<(IndexType newIdx) && {
           return SlotProxy{parent, static_cast<std::size_t>(newIdx)};
         }
+      // ig we can allow?
+      template <typename IndexType>
+        requires std::signed_integral<IndexType>
+        SlotProxy operator<<(IndexType newIdx) && {
+          return SlotProxy{parent, static_cast<std::size_t>(newIdx)};
+        }
     };
 
+    // these have the refquualifier of & to ban rvalue calls. 
+    // i just dont wanna deal with hthis anymore i wanted a fun loader ugh
     template <std::unsigned_integral arrIdx>
       SlotProxy operator()(arrIdx idx) & {
         return SlotProxy{*this, static_cast<std::size_t>(idx)};
@@ -130,10 +172,15 @@ class tiffBandGroup {
 
 
     template <std::convertible_to<std::string_view> pathType>
-      SlotProxy operator()(pathType path) & {
-        return SlotProxy{*this, 0}<<path;
+      SlotProxy operator<<(pathType path) & {
+        return SlotProxy{*this, 0u}<<path;
       }
-    
+    template <typename IndexType>
+      requires std::is_integral_v<IndexType> || std::is_enum_v<IndexType>
+      SlotProxy operator<<(IndexType idx) & {
+        return SlotProxy{*this, static_cast<std::size_t>(idx)};
+      }
+
     // //lval overload
     // template <std::unsigned_integral arrIdx>
     // tiffBandGroup& operator()(arrIdx idx) & {

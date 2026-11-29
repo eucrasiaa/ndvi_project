@@ -96,82 +96,80 @@ bool hasBands(HLS...) !
 
 Loading methods:
 custom stream-style assigment! 
-1. select (initial) index via operator()  
-`operator(uint/ HLS)`
-2. load via operator<< 
+1. (optional) select first band  (defaults to HLS::B01):
+    - group(idx), group(HLS band), group<<idx, group<<HLS::band 
+2. pass the path to band -
+    - group<<idx<<"./cache/B01.tif"; 
+
+chainable, allows swapping index on the fly:
+examples:
+```c
+tiffBandGroup grp;
+grp<<"B01"<<"B02"<<"B03"<<"B04"<<HLS::NIR_Narrow<<"BNIR_NAR.tif";
+grp(HLS::B8A)<<"Band8A.tif";
+```
+
+internally, we just store this:
+std::array<std::filesystem::path, bandCount> paths_{};
 
 
-// struct SlotProxy {
-    //   tiffBandGroup& parent;
-    //   std::size_t idx;
-    //
-    //   tiffBandGroup& operator<<(std::string_view val) && {
-    //     parent.paths_.at(idx) = val;
-    //     return parent; // group(0) << "a" (1) << "b"
-    //   }
-    // };
-    struct SlotProxy {
-      tiffBandGroup& parent;
-      std::size_t idx;
-      // seq
-      SlotProxy operator<<(std::string_view val) && {
-        parent.paths_[idx] = val;
-        return SlotProxy{parent, idx + 1};
-      }
+### tiffTools.hpp
+generic library entrance point with includes:
+does hold wrappers around init i havent really designed fully yet beyond no config init
+  inline void init() {
+    detail::ensureGDALInitialized();
+  }
+  inline void init(const configOptions& opts = {}) { 
+    detail::activeConfig()=opts;
+    detail::ensureGDALInitialized();
+    std::print(" config: {} and {}", detail::activeConfig().cacheDirectory.string(), detail::activeConfig().writeOutDirectory.string());
+  }
 
-      //idx jump
-      template <typename IndexType>
-        requires std::unsigned_integral<IndexType> || std::is_enum_v<IndexType>
-        SlotProxy operator<<(IndexType newIdx) && {
-          return SlotProxy{parent, static_cast<std::size_t>(newIdx)};
+### tiffFileUtils.cpp/hpp
+ 
+ right now only serves to be the interface with std::filesystem to iterate thru a tifffile cache and build a whole vec of tiffBandGroups
+ex:
+  std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT) {
+    std::map<std::string, tiffBandGroup> groupMap;
+    try {
+      for (const auto& entry : std::filesystem::recursive_directory_iterator(cacheDirALT)) {
+        if (!entry.is_regular_file() || entry.is_symlink()) continue;
+
+holdover from old single file version
+
+
+
+### vsicurl.hpp/cpp 
+currently a standalone main() file, that takes in any number of args of form 
+"/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18SUJ.2026194T154809.v2.0/HLS.S30.T18SUJ.2026194T154809.v2.0.", and uses the GDAL library to vsicurl with my api key and stuff 
+
+downlaods bands:
+constexpr std::array<std::string_view, 7> BAND_SUFFIXES = {
+    "B04", "B03", "B02", "B08", "B8A", "B11", "Fmask"
+};
+writes to ./new_cache 
+
+all very hardcoded, likely good idea to break this into a more reusable library
+currently is threaded and takes in a queue, directly tied to my go web server but i likely wanna break it up, ex:
+```c
+const size_t numThreads = std::min(kMaxThreads, queue.size());
+  std::atomic<size_t> nextIdx{0};
+  std::atomic<int> failures{0};
+  std::vector<std::thread> workers;
+  workers.reserve(numThreads);
+  for (size_t t = 0; t < numThreads; ++t) {
+    workers.emplace_back([&, t]() {
+      while (true) {
+        size_t idx = nextIdx.fetch_add(1, std::memory_order_relaxed);
+        if (idx >= queue.size()) break;
+        if (!vsiCurlAtomic(queue[idx], t)) {
+        failures.fetch_add(1, std::memory_order_relaxed);
         }
-    };
-
-    template <std::unsigned_integral arrIdx>
-      SlotProxy operator()(arrIdx idx) & {
-        return SlotProxy{*this, static_cast<std::size_t>(idx)};
-      }
-    SlotProxy operator()(HLS band) & {
-      return SlotProxy{*this, static_cast<std::size_t>(std::to_underlying(band))};
-    }
-
-
-    template <std::convertible_to<std::string_view> pathType>
-      tiffBandGroup& operator()(pathType path) & {
-
-      }
-    // //lval overload
-    // template <std::unsigned_integral arrIdx>
-    // tiffBandGroup& operator()(arrIdx idx) & {
-    //   _INT_BUILDER_IDX = idx;
-    //   return *this;
-    // }
-    // //rval overload
-    // template <std::unsigned_integral arrIdx>  
-    // tiffBandGroup operator()(arrIdx idx) && {
-    //   _INT_BUILDER_IDX = idx;
-    //   return std::move(*this);
-    // }
-
-
-    // Rvalue chaining on a temporary
-    // auto res1 = Accumulator{}(10)(20)(30);
-    // std::cout << "Temp Total: " << res1.total << ", Count: " << res1.count << '\n'; // 60, 3
-    //
-    // // Lvalue mutation and chaining
-    // Accumulator acc;
-    // acc(5)(15);
-    // std::cout << "Lvalue Total: " << acc.total << ", Count: " << acc.count << '\n'; // 20, 2
-
-    // tiffBandGroup operator<<(const std::unsigned_integral auto& rhs) const{
-    //
-    // }
-    // template <std::unsigned_integral arrIdx> 
-    // tiffBandGroup operator,(const arrIdx& rhs) const {
-    //
-    // }
-    // '<,'>s/\v^(\s+)&\s.+\& ([^(]+).+\[(.*)\].*$/\1SHORTHAND(\2,\3)
-    //'<,'>s/.\+& \([^(]*\)().\+\[\(.*\)\].*$/SHORTHAND(\1,\2)
-
-  private:
-    std::array<std::filesystem::path, bandCount> paths_{};
+        }
+      });
+  }
+  for (auto& w : workers) {
+    w.join();
+  }
+  return failures.load() > 0 ? 1 : 0;
+```

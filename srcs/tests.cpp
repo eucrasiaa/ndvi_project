@@ -31,8 +31,78 @@ namespace tests{
     return true;
   }
 
-  bool ensureAltLoadIsValid(){
+  // bool ensureAltLoadIsValid(){
+  //
+  // }
 
+  bool allGroupConstructorsWorkRightLValRVal() {
+    tiffBandGroup grp;
+    const tiffBandGroup& cgrp = grp;
+    // [] , at (), const
+    static_assert(std::is_same_v<decltype(tiffBandGroup{}[HLS::Red]), std::filesystem::path&>);
+    static_assert(std::is_same_v<decltype(tiffBandGroup{}.at(HLS::Red)), std::filesystem::path&>);
+    static_assert(std::is_same_v<decltype(tiffBandGroup{}.at(0)), std::filesystem::path&>);
+    static_assert(std::is_same_v<decltype(std::declval<const tiffBandGroup>()[HLS::Red]), const std::filesystem::path&>);
+    static_assert(std::is_same_v<decltype(std::declval<const tiffBandGroup>().at(HLS::Red)), const std::filesystem::path&>);
+    grp[HLS::Red] = "red.tif";
+    return cgrp.at(HLS::Red) == "red.tif" && cgrp.red() == "red.tif";
   }
+
+  bool groupCorrectBoundsFailures(){
+    tiffBandGroup grp;
+    bool threwCount  = throwsOutOfRangeProperly([&] { (void)grp.at(HLS::COUNT); });
+    bool threwMassiveOoB = throwsOutOfRangeProperly([&] { (void)grp.at(static_cast<HLS>(999)); });
+    return threwCount && threwMassiveOoB;
+  }
+
+
+
+  bool groupEnumsAliasesAllSync() {
+    tiffBandGroup grp;
+    grp[HLS::B04] = "path/B04.tif";
+    return grp[HLS::Band_04] == "path/B04.tif" && grp[HLS::Red] == "path/B04.tif" && grp.red() == "path/B04.tif";
+  }
+
+bool slotProxyActuallyWorks() {
+    tiffBandGroup grp;
+    // 1,2,3,4,8 
+    // trust that first string is just insta at 0
+    grp<<"b01.tif" << "b02.tif" << "b03.tif";
+
+    //() band jump, uint jump
+    grp(HLS::Red) << "b04.tif" << 7u << "b08.tif";
+    // <<band jump, int jump
+    grp<<HLS::Fmask << "fmask.tif" << 10 << "b10.tif";
+    return grp[HLS::B01] == "b01.tif" &&
+           grp[HLS::B02] == "b02.tif" &&
+           grp[HLS::B03] == "b03.tif" &&
+           grp[HLS::Red] == "b04.tif" &&
+           grp[HLS::B08] == "b08.tif" &&
+           grp[HLS::Fmask] == "fmask.tif" &&
+           grp.at(10) == "b10.tif";
+}
+
+// slot proxy setup breaks correctly on stupid shit
+bool slotProxyProperErrors() {
+    tiffBandGroup grp;
+
+    bool threwOnChainOverflow = throwsOutOfRangeProperly([&] { grp(HLS::Fmask) << "fmask.tif" << "overflow.tif"; });
+
+    bool threwonBadjump = throwsOutOfRangeProperly([&] { grp(99u) << "bad.tif"; });
+
+    bool threwonBadJumpAlt = throwsOutOfRangeProperly([&] { grp<<99 << "bad.tif"; });
+    return threwOnChainOverflow && threwonBadjump && threwonBadJumpAlt;
+}
+
+// has bands, variadic too
+bool testHasBands_andVariadic() {
+    tiffBandGroup grp;
+    if (grp.hasBand(HLS::Red)) return false;
+    grp[HLS::Red]   = "r.tif";
+    grp[HLS::Green] = "g.tif";
+    grp[HLS::Blue]  = "b.tif";
+    return grp.hasBands(HLS::Red, HLS::Green, HLS::Blue) && !grp.hasBands(HLS::Red, HLS::SWIR_1);
+}
+
 
 }//namespace

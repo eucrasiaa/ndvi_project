@@ -8,34 +8,58 @@ struct NamedTest {
 };
 
 namespace tests{
-template <typename... Tests>
-requires (std::predicate<decltype(Tests::func)> && ...)
-  void helper_runTests(Tests... tests) {
-    auto run_one = [](const auto& t) {
-      if (t.func()) {
-        std::print("[PASSED] {}\n", t.name);
-      } else {
-        std::print("[FAILED] {}\n", t.name);
-      }
-    };
 
-    (run_one(tests), ...);
+
+  //make sure bounds catches actually. yk. bounds catch ?
+  template <std::invocable Fn>
+  bool throwsOutOfRangeProperly(Fn&& fn) {
+    try {
+      std::forward<Fn>(fn)();
+      return false; 
+    } catch (const std::out_of_range&) {
+      return true; 
+    } catch (...) {
+      return false;
+    }
   }
+  template <typename... Tests>
+  requires (std::predicate<decltype(Tests::func)> && ...)
+    void helper_runTests(Tests... tests) {
+      auto run_one = [](const auto& t) {
+        if (t.func()) {
+          std::print("[PASSED] {}\n", t.name);
+        } else {
+          std::print("[FAILED] {}\n", t.name);
+        }
+      };
 
-bool tryToMultiRegister();
-bool ensureAltLoadIsValid();
+      (run_one(tests), ...);
+    }
 
+  bool tryToMultiRegister();
+  // bool ensureAltLoadIsValid();
+  bool allGroupConstructorsWorkRightLValRVal();
+  bool groupCorrectBoundsFailures();
+  bool groupEnumsAliasesAllSync();
+  bool slotProxyActuallyWorks();
+  bool slotProxyProperErrors();
+  bool testHasBands_andVariadic();
 
 #define TEST_CASE(fn) NamedTest{#fn, fn}
 
-inline void runAllTests(){
-  helper_runTests(
-      TEST_CASE(tryToMultiRegister),
-      TEST_CASE(ensureAltLoadIsValid)
-      // TEST_CASE()
-      );
-}
-}
+  inline void runAllTests(){
+    helper_runTests(
+        TEST_CASE(tryToMultiRegister),
+        TEST_CASE(allGroupConstructorsWorkRightLValRVal),
+        TEST_CASE(groupCorrectBoundsFailures),
+        TEST_CASE(groupEnumsAliasesAllSync),
+        TEST_CASE(slotProxyActuallyWorks),
+        TEST_CASE(slotProxyProperErrors),
+        TEST_CASE(testHasBands_andVariadic)
+        // TEST_CASE()
+        );
+  }
+} // namespace end 
 // int main (int argc, char *argv[]) {
 //
 //
