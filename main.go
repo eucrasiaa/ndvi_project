@@ -71,12 +71,18 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 
 	var geo Geometry
 
-	var err_conv error 
+	var errConv error 
 	var fullMGRS string
 	if err := json.Unmarshal([]byte(geometryJson), &geo); err != nil {
 		http.Error(w, "miscontrusted geometry JSON structure", http.StatusBadRequest)
 		return
 	}
+	if len(geo.Coordinates) == 0 || len(geo.Coordinates[0]) == 0 {
+		http.Error(w, "empty geometry coordinates", http.StatusBadRequest)
+		return
+	}
+	uniqueTiles := make(map[string]struct{})
+
 	for _,item := range geo.Coordinates{
 		fmt.Println(item);
 	}
@@ -88,32 +94,53 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 			lng := point[0]
 			lat := point[1]
 			latLng := s2.LatLngFromDegrees(lat, lng)
-			fullMGRS, err_conv  = coordconv.DefaultMGRSConverter.ConvertFromGeodetic(latLng, 5)
-			if err_conv != nil {
-				log.Printf("Failed to convert coordinates [%f, %f]: %v", lng, lat, err_conv)
+			fullMGRS, errConv  = coordconv.DefaultMGRSConverter.ConvertFromGeodetic(latLng, 5)
+			if errConv != nil {
+				log.Printf("Failed to convert coordinates [%f, %f]: %v", lng, lat, errConv)
 				continue
 			}
-			fmt.Printf("Lng/Lat: [%f, %f] -> MGRS: %s,  \tTrim: %s\n", lng, lat, fullMGRS, fullMGRS[0:5])
+			if len(fullMGRS) >= 5 {
+				tile := fullMGRS[0:5]
+				uniqueTiles[tile] = struct{}{}
+				fmt.Printf("Lng/Lat: [%f, %f] -> MGRS: %s,  \tTrim: %s\n", lng, lat, fullMGRS, tile)
+			}
+
 		}
+			// fmt.Printf("Lng/Lat: [%f, %f] -> MGRS: %s,  \tTrim: %s\n", lng, lat, fullMGRS, fullMGRS[0:5])
+		
 	}
-	fmt.Printf("polygon with %d coordinate points\n", len(geo.Coordinates[0]))
-	fmt.Printf("debug jsut as year pass: %d\n", justYear )
+	if len(uniqueTiles) == 0 {
+		http.Error(w, "no valid MGRS tiles found for geometry", http.StatusBadRequest)
+		return
+	}
+	fmt.Printf("polygon with %d coordinate points across %d unique tiles\n", len(geo.Coordinates[0]), len(uniqueTiles))
+	fmt.Printf("debug just as year pass: %d\n", justYear)
 	fmt.Printf("FANCY Date pass: %d\n", date)
 
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Data successfully parsed!!!  "))
-	
-
-
-	urls := fromYear(justYear, fullMGRS[0:5])
+	// this overwrites LOL
+	// urls := fromYear(justYear, fullMGRS[0:5])
 	// urls := fromYear(date, fullMGRS[0:5])
+	// ok proper gathering
+	var allURLs []string
+	for tile := range uniqueTiles {
+		tileURLs := fromYear(justYear, tile)
+		allURLs = append(allURLs, tileURLs...)
+	}
 
-	if err := fetchGranules(r.Context(), urls); err != nil {
+	if err := fetchGranules(r.Context(), allURLs); err != nil {
 		log.Printf("Download failed: %v", err)
 		http.Error(w, "Failed to fetch granules", http.StatusInternalServerError)
 		return
 	}
 	log.Println("All commands finished. Ready for next run.")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("Data successfully parsed and granules fetched!"))
+
+
+
+
+
+	// log.Println("All commands finished. Ready for next run.")
 	// var wg sync.WaitGroup
 	//
 	// for _, cmdStr := range urls {

@@ -9,11 +9,6 @@
 #include <print>
 
 namespace tiffTools {
-  inline void init() {
-    detail::ensureGDALInitialized();
-  }
-
-
   inline void init(const configOptions& opts = {}) { 
     detail::activeConfig()=opts;
     detail::ensureGDALInitialized();

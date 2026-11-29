@@ -35,8 +35,8 @@ func fromYear(year_int int, tile string) []string {
 		{"May", "05-01", "05-31"},
 		{"June", "06-01", "06-30"},
 		{"July", "07-01", "07-31"},
-		{"August", "07-01", "07-31"}, // i love my days of hte mopnth!!!
-		{"September", "08-01", "08-30"},
+		{"August", "08-01", "08-31"}, // i love my days of hte mopnth!!!
+		{"September", "09-01", "09-30"},
 	}
 
 	var urls []string 

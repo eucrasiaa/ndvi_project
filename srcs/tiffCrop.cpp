@@ -10,7 +10,7 @@ using UniqueCT  = std::unique_ptr<OGRCoordinateTransformation, CTDeleter>;
 [[nodiscard]] std::expected<UniqueCT, std::string_view> getCTFromDataset(const GDALDataset& ds){
   const OGRSpatialReference* rawDstSRS = ds.GetSpatialRef();
   if (!rawDstSRS) {
-    return nullptr;
+    return std::unexpected("dataset lacks spacial spatial reference");
   }
   // SWAPPED FROM CLONE!! :clone to let us mess with it w/o worries ? ig seems good practice
    // const OGRSpatialReference* rawSpref = b2.dataset->GetSpatialRef();
@@ -29,8 +29,8 @@ using UniqueCT  = std::unique_ptr<OGRCoordinateTransformation, CTDeleter>;
   }
   // srcSRS.importFromEPSG(WGS_84_EPGS_CODE);
   // stacks go outta scope but still return the uniqueprt for safety :)
-  UniqueCT ct(OGRCreateCoordinateTransformation(&srcSRS, &dstSRS));
   srcSRS.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER); // -> ensures [Lon, Lat]
+  UniqueCT ct(OGRCreateCoordinateTransformation(&srcSRS, &dstSRS));
   if (!ct) {
     return std::unexpected("Failed to create coordinate transformation");
   }
