@@ -1,7 +1,9 @@
 #include "internalTiffToolsInit.hpp"
 #include <cpl_conv.h>
 
+
 namespace tiffTools{
+
   namespace detail{
     void setCPLSetConfigOptions(){
       auto cfg = detail::activeConfig();

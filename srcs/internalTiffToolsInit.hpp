@@ -7,7 +7,6 @@
 
 namespace tiffTools{
 
-
   namespace detail{
     constexpr std::string_view DEFAULT_CACHE = "./new_cache";
     constexpr std::string_view DEFAULT_OUT_CACHE = "./out_cache";

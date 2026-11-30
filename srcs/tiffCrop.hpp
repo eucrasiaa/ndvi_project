@@ -3,6 +3,7 @@
 #include <span>
 #include <expected>
 #include <gdal_dataset.h>
+#include <format>
 // #include 
 namespace tiffTools{
 struct Coord {
@@ -28,7 +29,6 @@ struct pixelWindow{
   int windowWidth;
   int windowHeight;
 };
-
 
 
 // generally you'll probably wanna interact with this? 
@@ -73,3 +73,12 @@ std::expected<DynVecPair, std::string_view> transform(OGRCoordinateTransformatio
 }
 
 }
+
+template<>
+struct std::formatter<tiffTools::pixelWindow, char> {
+  constexpr auto parse(std::format_parse_context& ctx) {return ctx.begin();}
+  auto format(const tiffTools::pixelWindow& p, std::format_context& ctx) const {
+    return std::format_to(ctx.out(), "pW: mC:{}, mR:{} \t winW:{}, winH:{}", p.minCol, p.minRow, p.windowHeight, p.windowWidth);
+  }
+};
+

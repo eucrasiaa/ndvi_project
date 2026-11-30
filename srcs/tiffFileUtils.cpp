@@ -60,7 +60,7 @@ namespace wFileUtils{
 
 
   std::optional<fileInfo> int_splitTitle(std::string_view title){
-#if defined(DEBUG) 
+#if defined(DEBUG_EXTENDED) 
     std::print("splitting - {}: \n",title);
 #endif
     //HLS.S30.T18STJ.2026111T155711.v2.0.B02.tif
@@ -70,7 +70,7 @@ namespace wFileUtils{
       return std::nullopt;
     }
     try{
-#if defined(DEBUG)
+#if defined(DEBUG_EXTENDED)
       for (auto [idx, tok] : std::views::enumerate(tokens)) {
         std::print("{}: {}\n", idx, tok);
       } 
@@ -81,7 +81,7 @@ namespace wFileUtils{
           .band = tokens[6],
       };
     } catch (const std::exception& e) {
-#if defined(DEBUG) 
+#if defined(DEBUG_EXTENDED) 
       std::print(stderr, "error in title parsing, of {}", e.what());
 #endif
       return {};

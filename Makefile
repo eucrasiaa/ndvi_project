@@ -11,14 +11,23 @@ CXXFLAGS += -ggdb
 
 SRCD:=./src/
 
+ifeq ($(dbg),y)
+    CXXFLAGS += -DDEBUG
+else ifeq ($(dbg),n)
+    CXXFLAGS += -DNDEBUG
+endif
+
 #gdal 
 INCLUDES += -Iinclude -I/ucrt64/include/gdal -I/usr/include/gdal
 LDFLAGS  += -L/ucrt64/lib -L/usr/lib -lgdal
 .DEFAULT_GOAL := noSDL
 
 #sdl2
-SDL2_CFLAGS := $(shell sdl2-config --cflags)
-SDL2_LDFLAGS := $(shell sdl2-config --libs)
+
+SDL2_CFLAGS = $(shell sdl2-config --cflags)
+SDL2_LDFLAGS = $(shell sdl2-config --libs)
+# SDL2_CFLAGS := $(shell sdl2-config --cflags)
+# SDL2_LDFLAGS := $(shell sdl2-config --libs)
 
 # tiffvis: CXXFLAGS += `sdl2-config --cflags`
 # tiffvis: LDFLAGS += `sdl2-config --libs` 
@@ -38,9 +47,15 @@ goBuild:
 
 
 # SRCS := $(wildcard srcs/*.cpp)
-SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tests.cpp main.cpp  
-R_OBJS := $(patsubst srcs/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
+# SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tests.cpp main.cpp  
+# R_OBJS := $(patsubst srcs/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
+
+SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tests.cpp main.cpp
+R_OBJS := $(addprefix $(OBJ_DIR)/,$(SRCS:.cpp=.o))
+
+
 revis: $(R_OBJS)
+	@mkdir -p bins
 	$(CXX) $(CXXFLAGS) $^ -o ./bins/main $(LDFLAGS)
 
 vsicurl: $(OBJ_DIR)/vsicurl.o
@@ -55,13 +70,16 @@ vsicurl: $(OBJ_DIR)/vsicurl.o
 # 	$(CXX) $(CXXFLAGS) $(INCLUDES) ./srcs/vsicurl.cpp -o ./bins/vsdiurl  $(LDFLAGS) 
 
 
+R_DEPS := $(addprefix $(OBJ_DIR)/deps/,$(SRCS:.cpp=.d))
+OLD_DEPS := $(addprefix $(OBJ_DIR)/deps/,$(addsuffix .d,$(sort $(OLD_TIFFVIS_NAMES) $(OLD_TIFFINFO_NAMES))))
+DEPS := $(R_DEPS) $(OLD_DEPS)
 
 OLD_TIFFVIS_NAMES    := CacheRead NDVI_NDWI tiffVisualizer
 OLD_TIFFINFO_NAMES := CacheRead tiffInfo
 
 OLD_TIFFVIS_OBJS     := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(OLD_TIFFVIS_NAMES)))
 OLD_TIFFINFO_OBJS  := $(addprefix $(OBJ_DIR)/,$(addsuffix .o,$(OLD_TIFFINFO_NAMES)))
-DEPS             := $(addprefix $(OBJ_DIR)/deps/,$(addsuffix .d,$(sort $(OLD_TIFFVIS_NAMES) $(OLD_TIFFINFO_NAMES))))
+# DEPS             := $(addprefix $(OBJ_DIR)/deps/,$(addsuffix .d,$(sort $(OLD_TIFFVIS_NAMES) $(OLD_TIFFINFO_NAMES))))
 
 debugInfo:
 	@echo OLD_TIFFVIS_OBJS $(OLD_TIFFVIS_OBJS)

@@ -4,21 +4,33 @@
 
 #include "tests.hpp"
 #include <print>
+
+
 int main (int argc, char *argv[]) {
   constexpr std::string_view demo("[[-76.666177 39.270404] [-76.666177 39.298041] [-76.611228 39.298041] [-76.611228 39.270404] [-76.666177 39.270404]]");
+
+
+
+  // std::vector<double> xEasting = { -76.666177, -76.666177, -76.611228, -76.611228, -76.666177 };
+  // std::vector<double> yNorthing = {  39.270404,  39.298041,  39.298041,  39.270404,  39.270404 };
 
   std::string exTiff02 = "./new_cache/HLS.S30.T18SUJ.2026154T160701.v2.0.B02.tif";
   std::string exTiff03 = "./new_cache/HLS.S30.T18SUJ.2026154T160701.v2.0.B03.tif";
   std::string exTiff04 = "./new_cache/HLS.S30.T18SUJ.2026154T160701.v2.0.B04.tif";
 
-  // tiffTools::init();
-  // std::vector<tiffBandGroup> v = wFileUtils::buildDirData();
-  // if(v[1].hasBand(HLS::Red)){
-  //   GDALRasterBand* band;
+  tiffTools::init();
+  std::vector<tiffBandGroup> v = wFileUtils::buildDirData();
+  if(v[1].hasBand(HLS::Red)){
+    std::print("band: {}\n",v[1][HLS::Red]);
+    GDALRasterBand* band;
+    auto vecpair = buildVecPair(demo); 
+
+    GDALDataset* opendata = GDALDataset::Open(v[1][HLS::Red].c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY);
+    auto g = tiffTools::computePixelWindow(*opendata, vecpair);
+  }
   //   int width, height;
   //   std::vector<std::int16_t> intVec;
   //   std::vector<float> floatVec;
-  //   GDALDataset* opendata = GDALDataset::Open(v[1][HLS::Red].c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY);
   //   if(opendata != nullptr && opendata->GetRasterCount() > 0){
   //     band = opendata->GetRasterBand(1);
   //   } 
@@ -26,9 +38,8 @@ int main (int argc, char *argv[]) {
   //   height = opendata->GetRasterYSize();
   //   auto uptr = getCTFromDataset(opendata);
   //   opendata->Release();
-  //   auto vecpair = buildVecPair(demo); 
   //   std::print("initial: {}\n", vecpair);
-  //   auto exptd = transformInPlace(*(uptr->get()), vecpair);
+    // auto exptd = transformInPlace(*(uptr->get()), vecpair);
   //   std::print("converted: {}\n", vecpair);
   // }
   
