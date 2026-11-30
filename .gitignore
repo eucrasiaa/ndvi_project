@@ -1,4 +1,5 @@
 *.tif
+*.tif.tmp*
 bins/
 *.txt
 obj/

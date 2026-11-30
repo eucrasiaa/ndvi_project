@@ -135,16 +135,16 @@ namespace tiffTools{
       return std::unexpected("Area Of Interest does not overlap tile");
     }
     if constexpr (isDbg){
-      term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: window::\n {}\n",pixelWindow{.minCol = minCol, .minRow = minRow, .windowWidth = windowWidth, .windowHeight = windowHeight});
+      term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: window::\n {}\n",pixelWindow{.xOff = minCol, .yOff = minRow, .width = windowWidth, .height = windowHeight});
     }
     // G
 
 
     return pixelWindow{
-      .minCol = minCol,
-        .minRow = minRow, 
-        .windowWidth = windowWidth,
-        .windowHeight = windowHeight,
+      .xOff = minCol,
+        .yOff = minRow, 
+        .width = windowWidth,
+        .height = windowHeight,
     };
 
   }

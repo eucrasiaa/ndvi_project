@@ -1,7 +1,6 @@
 #include "VecPairUtils.hpp"
 #include "tiffTools.hpp"
-#include "tiffCrop.hpp"
-
+#include "tiffIO.hpp"
 #include "tests.hpp"
 #include <print>
 
@@ -17,17 +16,21 @@ int main (int argc, char *argv[]) {
   std::string exTiff02 = "./new_cache/HLS.S30.T18SUJ.2026154T160701.v2.0.B02.tif";
   std::string exTiff03 = "./new_cache/HLS.S30.T18SUJ.2026154T160701.v2.0.B03.tif";
   std::string exTiff04 = "./new_cache/HLS.S30.T18SUJ.2026154T160701.v2.0.B04.tif";
-
-  tiffTools::init();
-  std::vector<tiffBandGroup> v = wFileUtils::buildDirData();
-  if(v[1].hasBand(HLS::Red)){
-    std::print("band: {}\n",v[1][HLS::Red]);
-    GDALRasterBand* band;
-    auto vecpair = buildVecPair(demo); 
-
-    GDALDataset* opendata = GDALDataset::Open(v[1][HLS::Red].c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY);
-    auto g = tiffTools::computePixelWindow(*opendata, vecpair);
-  }
+  
+  
+  auto vecpair = buildVecPair(demo); 
+  auto band = readWindow<int16_t>("/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18SUJ.2019091T154819.v2.0/HLS.S30.T18SUJ.2019091T154819.v2.0.B04.tif", vecpair );
+  if(!band) std::print(stderr, "FAILURE: {}\n", band.error());
+  std::print("GOD PLEASE {}", band.value());
+  // tiffTools::init();
+  // std::vector<tiffBandGroup> v = wFileUtils::buildDirData();
+  // if(v[1].hasBand(HLS::Red)){
+  //   std::print("band: {}\n",v[1][HLS::Red]);
+  //   GDALRasterBand* band;
+  //
+  //   GDALDataset* opendata = GDALDataset::Open(v[1][HLS::Red].c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY);
+  //   auto g = tiffTools::computePixelWindow(*opendata, vecpair);
+  // }
   //   int width, height;
   //   std::vector<std::int16_t> intVec;
   //   std::vector<float> floatVec;
@@ -60,7 +63,7 @@ int main (int argc, char *argv[]) {
   // srcSRS.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER); // -> ensures [Lon, Lat]
   // UniqueCT ct(OGRCreateCoordinateTransformation(&srcSRS, &dstSRS));
   // getCTFromDataset(const GDALDataset &ds)   
-  // tests::runAllTests();
+  tests::runAllTests();
 
 
 

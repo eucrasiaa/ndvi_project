@@ -1,12 +1,15 @@
 #include "internalTiffToolsInit.hpp"
 #include <cpl_conv.h>
+#include <filesystem> 
 
-
-namespace tiffTools{
+namespace tiffTools{ 
 
   namespace detail{
-    void setCPLSetConfigOptions(){
+    void setCPLSetConfigOptions(){ 
+      std::print(" in config !");
+      // gdalInitState().store(true, std::memory_order_release);
       auto cfg = detail::activeConfig();
+      std::print(" keyfile {}, ", cfg.keyFile);
       CPLSetConfigOption("GDAL_HTTP_COOKIEFILE", cfg.cookiefile.data()); 
       CPLSetConfigOption("GDAL_HTTP_COOKIEJAR", cfg.cookiejar.data()); 
       CPLSetConfigOption("GDAL_HTTP_NETRC", "YES");
@@ -16,18 +19,39 @@ namespace tiffTools{
       CPLSetConfigOption("CPL_VSIL_CURL_ALLOWED_EXTENSIONS", "tif");
 
       CPLSetConfigOption("GDAL_HTTP_MERGE_CONSECUTIVE_RANGES", "YES");
-      const char* token_env = std::getenv("EARTHDATA_TOKEN");
-      if (token_env != nullptr) {
-        std::string token(token_env);
-      }
-      // std::string_view sv = filePath;
+   
+      
+      std::print(" \nkeyfile {}\n, ", cfg.keyFile);
       if (const char* envToken = std::getenv("EARTHDATA_TOKEN"); envToken != nullptr && envToken[0] != '\0') {
         std::string authHeader = std::string("Authorization: Bearer ") + envToken;
-        std::print("passed token verity lol {}", authHeader);
-        // CPLSetConfigOption("GDAL_HTTP_HEADERS", authHeader.c_str());
+        gdalConfigState().store(true, std::memory_order_release);
+        std::print("token passed via ENV {}", authHeader);
+        CPLSetConfigOption("GDAL_HTTP_HEADERS", authHeader.c_str());
+      } 
+      
+      else if (!cfg.keyFile.empty() && cfg.keyFile.find('\0') == std::string::npos) {
+        std::print(" token via file attempted: ");
+        std::error_code ec;
+        std::filesystem::path p(cfg.keyFile);
+        bool validFile = std::filesystem::exists(p, ec);
+        if (!ec && validFile){
+
+          std::print(" token loaed ");
+          gdalConfigState().store(true, std::memory_order_release);
+          CPLSetConfigOption("GDAL_HTTP_HEADER_FILE", cfg.keyFile.data());
+        }
       }
-      std::string token = "Authorization: Bearer eyJ0eXAiOiJKV1QiLCJvcmlnaW4iOiJFYXJ0aGRhdGEgTG9naW4iLCJzaWciOiJlZGxqd3RwdWJrZXlfb3BzIiwiYWxnIjoiUlMyNTYifQ.eyJ0eXBlIjoiVXNlciIsInVpZCI6InNlbnQyaGFybW9uaXpldW1iY3Byb2oiLCJzdWIiOiJzZW50Mmhhcm1vbml6ZXVtYmNwcm9qIiwiZXhwIjoxNzk3Nzk0ODQ0LCJpYXQiOjE3OTI2MTA4NDQsImlzcyI6Imh0dHBzOi8vdXJzLmVhcnRoZGF0YS5uYXNhLmdvdiIsImlkZW50aXR5X3Byb3ZpZGVyIjoiZWRsX29wcyIsImFjciI6ImVkbCIsImFzc3VyYW5jZV9sZXZlbCI6M30.Dn_LEJGLdQy-WFbyVXSH3vcVnUTyxYuhEA3p3PRlx0s4tiSDDEmkVyn6CmFI-pTChlaWrZ2BJRzyJHhiql1ra9t6uybcGHyN3SFp8QtLPPDaMh0Ntx6Ye9-wbVMYTvK871XLTnlPem9pqPSXow8labjVdBygk9QtvQj895cKKuHZH9RwYS7q8lv7dUj79lxKB6dCnn6aFRHMXhYsDeE4Pva8y4LGAoUvGhefy-15Eh9MbAvzZzu8muvqOm1uh6lwAvzJHSJce-BzFRjlr_88ibvZ2kmXHbH1J5UY4KEZwshyps15BoztRk-DPXCAVIy8s49gaMGTvjqZHtcAgpD62Q";
-      CPLSetConfigOption("GDAL_HTTP_HEADERS", token.c_str());
+      // std::string token = "";
+      // CPLSetConfigOption("GDAL_HTTP_HEADERS", token.c_str());
+      // const char* headers = CPLGetConfigOption("GDAL_HTTP_HEADERS", nullptr);
+      // const char* headers = CPLGetConfigOption("GDAL_HTTP_HEADER_FILE", nullptr);
+
+      // if (headers != nullptr ) {
+      //   std::print("headers: {}", headers);
+      // }
+      // if (headers != nullptr && strstr(headers, "X-API-Key") != nullptr) {
+      // }
+      
     }
   }
 

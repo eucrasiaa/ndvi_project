@@ -24,12 +24,11 @@ struct CTDeleter {
 };
 
 struct pixelWindow{
-  int minCol;
-  int minRow;
-  int windowWidth;
-  int windowHeight;
+  int xOff; // minCol
+  int yOff; // minRow
+  int width; // maxCol - minCol
+  int height; // maxRow - minRow
 };
-
 
 // generally you'll probably wanna interact with this? 
 // areaOfInterest = USERS UNCONVERTED LONG/LAT! will convert here
@@ -78,7 +77,7 @@ template<>
 struct std::formatter<tiffTools::pixelWindow, char> {
   constexpr auto parse(std::format_parse_context& ctx) {return ctx.begin();}
   auto format(const tiffTools::pixelWindow& p, std::format_context& ctx) const {
-    return std::format_to(ctx.out(), "pW: mC:{}, mR:{} \t winW:{}, winH:{}", p.minCol, p.minRow, p.windowHeight, p.windowWidth);
+    return std::format_to(ctx.out(), "pW: mC:{}, mR:{} \t winW:{}, winH:{}", p.xOff, p.yOff, p.height, p.width);
   }
 };
 

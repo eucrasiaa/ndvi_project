@@ -22,6 +22,11 @@ core functions:
         - all can be mapped down, makes it easy
 - vecPair and a dataset/band and crop it down (chosen output format... ew) 
 
+
+computePixelWindow -> reads in a dataset + geoJSON,  returns a pixelWindow that can crop down an open band!!! 
+- used by tiffIO
+ 
+
 `std::expected<void, std::string_view> transformInPlace( OGRCoordinateTransformation& ct, std::span<double> x, std::span<double> y);`
 `[[nodiscard]] std::expected<std::unique_ptr<OGRCoordinateTransformation, CTDeleter>, std::string_view> getCTFromDataset(const GDALDataset& ds);`
 
@@ -43,7 +48,9 @@ mostly a bitwise util for working with the FMask band (which is a bitpacked uint
 
 
 ### tiffIO.cpp/hpp 
-hopefully all GDALDataset is contained to here?
+hopefully all GDALDataset opening closing is contained to here?
+- read window
+
 
 ### tiffBandGroup.hpp  + tiffFileUtils
 tools for loading cached tiffs into nicer structures to work with!
