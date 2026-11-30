@@ -5,6 +5,7 @@
 struct VecPair {
   std::array<double, 5> first;
   std::array<double, 5> second;
+  // int& operator[](int row, int col) 
 };
 struct DynVecPair {
   std::vector<double> first;

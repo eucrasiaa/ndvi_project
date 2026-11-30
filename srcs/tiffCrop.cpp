@@ -2,6 +2,9 @@
 #include "tiffTools.hpp"
 #include "wtool/wPrintTool.hpp"
 // #include <expected>
+#include <functional>
+#include <gdal.h>
+#include <gdal_fwd.h>
 #include <gdal_geotransform.h>
 #include <gdal_priv.h>
 #include <memory>
@@ -34,89 +37,78 @@ namespace tiffTools{
     if constexpr (isDbg){
       term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: Input:\n {:m}\n", areaOfInterest);
     }
-    auto exptdUPrt = getCTFromDataset(ds); 
-    if (!exptdUPrt) {
-      return std::unexpected("dataset lacks spacial spatial reference");
+    
+    //one day...
+    // auto outVecs = getCTFromDataset(ds).and_then(
+    //     [&areaOfInterest](auto&& ctExptd)-> std::expected<VecPair, std::string_view>{
+    //     // if (!ctExptd) { return std::unexpected("dataset lacks spatial reference (incompPixWin)"); }
+    //     return transform(*ctExptd, areaOfInterest).and_then(
+    //       [](auto&& vecPairExptd)-> std::expected<VecPair, std::string_view>{
+    //       // if (!vecPairExptd) {return std::unexpected(vecPairExptd.error()); }
+    //       if constexpr (isDbg){
+    //         term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: PostConv:\n {:m}\n", vecPairExptd);
+    //       }
+    //       return vecPairExptd;
+    //       });
+    //   });
+    VecPair transfemdVecPair;
+    {
+      auto dsCoordTransfem = getCTFromDataset(ds);
+      //validate
+      if (!dsCoordTransfem) {return std::unexpected(dsCoordTransfem.error()); };
+      auto exptVecPair = transform(**dsCoordTransfem, areaOfInterest);
+      // validate 
+      if (!exptVecPair) {return std::unexpected(exptVecPair.error()); }
+      if constexpr (isDbg){term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: PostConv:\n {:m}\n", *exptVecPair);}
+      transfemdVecPair = std::move(exptVecPair.value());
     }
-
-    UniqueCT coordTransfem = std::move(exptdUPrt).value(); 
-    auto outVecPair = transform(*coordTransfem, areaOfInterest);
-    if (!outVecPair) { 
-      return std::unexpected(outVecPair.error());
-    }
-    if constexpr (isDbg){
-      term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: PostConv:\n {:m}\n", outVecPair.value());
-    }
+    // if (!outVecPair) { 
+    //   return std::unexpected(outVecPair.error());
+    // }
     // coordTransfem->DestroyCT();
-///////////
+   
+    
+    VecPair AoIConverted;
+    {
+      //invert is to convert (Easting, Northing) -> (Col, Row)
+      // normally GeoTransform is px -> geo, we wanna invert to get geo->px!
+      // double invGeoTransforms[6];
+      GDALGeoTransform invGeoTransform;
+      // double geoTransforms[6];
+      GDALGeoTransform dsGeoTranform;
+      if (ds.GetGeoTransform(dsGeoTranform) != CE_None) {
+        return std::unexpected("Dataset lacks valid geotransform!");
+      }
+      if constexpr(isDbg){ term::println_color(term::fg::YELLOW, "[DBG] GEOTRANSFORM: {}",dsGeoTranform.ToString());}
+        // term::println_color(term::fg::YELLOW, "[DBG] GEOTRANSFORM: {} top left-x  Long\n {} W-E resolution (px width)\n {} row res \n {} top-left y Lat\n {} col rot \n {} N-S resolution (px height)\n" ,geoTransforms[0], geoTransforms[1], geoTransforms[2], geoTransforms[3], geoTransforms[4], geoTransforms[5] );
+      
+      // if (!GDALInvGeoTransform(geoTransforms, invGeoTransforms)) {
+      if(!dsGeoTranform.GetInverse(invGeoTransform)){
+        return std::unexpected("GeoTransform is not invertible!!");
+      }
 
-//makes output buffer ?
-//     bool buildFloat(){ return build(GDALDataType::GDT_Float32); }
-//     bool buildInt(){ return build(GDALDataType::GDT_Int16); }
-//     bool build(GDALDataType type){
-//       void* buff; 
-//       if(type == GDALDataType::GDT_Float32){
-//         floatVec.resize(static_cast<size_t>(width) * height);
-//         buff = floatVec.data();
-//       }
-//       else{
-//         intVec.resize(static_cast<size_t>(width) * height);
-//         buff = intVec.data();
-//       }
-//       // static_cast<void*>(floatVec.data()) : intVec.data(), 
-//       CPLErr eErr = band->RasterIO(
-//           GF_Read,
-//           0, 0, width, height,
-//           // (type == GDALDataType::GDT_Float32) ? static_cast<void*>(floatVec.data()) : intVec.data(), 
-//           buff,
-//           width, height,                 // Buffer dimensions
-//           type,                    // Buffer data type (auto-converts from source type)
-//           0, 0                            // Pixel & line spacing (0 = tightly packed)
-//           );
-//       if (eErr != CE_None) return false;
-//       return true;
-//     }
-//
-// };
-  // b2.buildInt();
-  // b3.buildInt();
-  // b4.buildInt();
+      // // geoJson ->(in place)-> projected vertexes -> NOW pixel coordinates  
+      // std::vector<double> cols(xEasting.size());
+      // std::vector<double> rows(yNorthing.size());
+      //  apply over web input coordinates ?
+      for (size_t i = 0; i < transfemdVecPair.first.size(); ++i) {
+        std::tie(AoIConverted.first[i], AoIConverted.second[i]) = invGeoTransform.Apply(transfemdVecPair.first[i], transfemdVecPair.second[i]);
+        // GDALApplyGeoTransform(invGeoTransforms, transfemdVecPair.first[i], transfemdVecPair.second[i], &holdsGeoTransformed.first[i], &holdsGeoTransformed.second[i]);
+        // std::print("Point {}: Col = {:.2f}, Row = {:.2f}\n", i, holdsGeoTransformed.first[i], holdsGeoTransformed.second[i]);
+      }
+    }    
 
-  double geoTransforms[6];
-  bool hasGeoTrsnfm(ds.GetGeoTransform(geoTransforms) == CE_None);
-  if(!hasGeoTrsnfm){
-    return std::unexpected("dataset lacks geoTransform!");
-  }
-  if constexpr(isDbg){
-    term::println_color(term::fg::YELLOW, "[DBG] GEOTRANSFORM: {} top left-x  Long\n {} W-E resolution (px width)\n {} row res \n {} top-left y Lat\n {} col rot \n {} N-S resolution (px height)\n" ,geoTransforms[0], geoTransforms[1], geoTransforms[2], geoTransforms[3], geoTransforms[4], geoTransforms[5] );
-  }
-  //invert is to convert (Easting, Northing) -> (Col, Row)
-  double invGeoTransforms[6];
-  if (!GDALInvGeoTransform(geoTransforms, invGeoTransforms)) {
-    return std::unexpected("GeoTransform is not invertible!!");
-  }
-
-
-  // // geoJson ->(in place)-> projected vertexes -> NOW pixel coordinates  
-  // std::vector<double> cols(xEasting.size());
-  // std::vector<double> rows(yNorthing.size());
-  //  apply over web input coordinates ?
-  VecPair holdsGeoTransformed = {};
-  for (size_t i = 0; i < outVecPair.value().first.size(); ++i) {
-    GDALApplyGeoTransform(invGeoTransforms, outVecPair.value().first[i], outVecPair.value().second[i], &holdsGeoTransformed.first[i], &holdsGeoTransformed.second[i]);
-    std::print("Point {}: Col = {:.2f}, Row = {:.2f}\n", i, holdsGeoTransformed.first[i], holdsGeoTransformed.second[i]);
-  }
 
 
     if constexpr (isDbg){
-      term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: holdsGeoTransformed:\n {:m}\n", holdsGeoTransformed);
+      term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: AoIConverted:\n {:m}\n", AoIConverted);
     }
     int rasterXSize = ds.GetRasterXSize();
     int rasterYSize = ds.GetRasterYSize();
 
 
-    auto [rawMinCol, rawMaxCol] = std::ranges::minmax(holdsGeoTransformed.first);
-    auto [rawMinRow, rawMaxRow] = std::ranges::minmax(holdsGeoTransformed.second);
+    auto [rawMinCol, rawMaxCol] = std::ranges::minmax(AoIConverted.first);
+    auto [rawMinRow, rawMaxRow] = std::ranges::minmax(AoIConverted.second);
     // auto [rawMinCol, rawMaxCol] = std::ranges::minmax(outVecPair->first);
     // auto [rawMinRow, rawMaxRow] = std::ranges::minmax(outVecPair->second);
 
@@ -124,35 +116,35 @@ namespace tiffTools{
     int maxCol = std::clamp(static_cast<int>(std::ceil(rawMaxCol)),  0, rasterXSize);
     int minRow = std::clamp(static_cast<int>(std::floor(rawMinRow)), 0, rasterYSize);
     int maxRow = std::clamp(static_cast<int>(std::ceil(rawMaxRow)),  0, rasterYSize);
-  
+
     int windowWidth  = maxCol - minCol;
     int windowHeight = maxRow - minRow;
 
-  
+
     if constexpr (isDbg){
       term::println_color( term::fg::YELLOW,
-        "[DBG] computePixelWindow:\n"
-        "  rasterSize: {} x {}\n"
-        "  rawCol: [{:.2f}, {:.2f}], rawRow: [{:.2f}, {:.2f}]\n"
-        "  clampedCol: [{}, {}], clampedRow: [{}, {}]\n"
-        "  window: {} x {}",
-        rasterXSize, rasterYSize, rawMinCol, rawMaxCol, rawMinRow, rawMaxRow, minCol, maxCol, minRow, maxRow, windowWidth, windowHeight);
-    
+          "[DBG] computePixelWindow:\n"
+          "  rasterSize: {} x {}\n"
+          "  rawCol: [{:.2f}, {:.2f}], rawRow: [{:.2f}, {:.2f}]\n"
+          "  clampedCol: [{}, {}], clampedRow: [{}, {}]\n"
+          "  window: {} x {}",
+          rasterXSize, rasterYSize, rawMinCol, rawMaxCol, rawMinRow, rawMaxRow, minCol, maxCol, minRow, maxRow, windowWidth, windowHeight);
+
     }
     if (windowWidth <= 0 || windowHeight <= 0) {
-      fputs("no overlap with tile and passed in box?",stderr);
-      return {};
+      return std::unexpected("Area Of Interest does not overlap tile");
     }
     if constexpr (isDbg){
       term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: window::\n {}\n",pixelWindow{.minCol = minCol, .minRow = minRow, .windowWidth = windowWidth, .windowHeight = windowHeight});
     }
+    // G
 
-    
+
     return pixelWindow{
       .minCol = minCol,
-      .minRow = minRow, 
-      .windowWidth = windowWidth,
-      .windowHeight = windowHeight,
+        .minRow = minRow, 
+        .windowWidth = windowWidth,
+        .windowHeight = windowHeight,
     };
 
   }

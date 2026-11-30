@@ -43,11 +43,11 @@ inline std::expected<void, std::string_view> transformInPlace(OGRCoordinateTrans
 inline std::expected<void, std::string_view> transformInPlace(OGRCoordinateTransformation& ct, DynVecPair& out){return transformInPlace(ct, out.first, out.second);}
 // std::expected<void, std::string_view> transformInPlace(OGRCoordinateTransformation& ct, VecPair& out);
 
-
 // all of these are the quick fixed length ones for vecpair, always prefered!
 // PUBLIC MAIN ONE! give the user the default of keeping both. (does a copy!)
 //
 std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, const VecPair& pair); 
+
 // alt publics 
 std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, std::span<const double, 5> x, std::span<const double, 5> y);
 std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, std::span<const double, 10> xy);
