@@ -2,22 +2,44 @@
 #include <filesystem>
 #include <gdal_priv.h>
 #include <mutex>
+#include <print>
 #include <atomic>
 
 namespace tiffTools{
+
+
   namespace detail{
     constexpr std::string_view DEFAULT_CACHE = "./new_cache";
     constexpr std::string_view DEFAULT_OUT_CACHE = "./out_cache";
-
-
+ 
+    constexpr std::string_view DEFAULT_COOKIE_FILE = "netscape_cookies.txt";
+    constexpr std::string_view DEFAULT_COOKIE_JAR = "netscape_cookies.txt";
   }
-  struct configOptions {
-    std::filesystem::path cacheDirectory = detail::DEFAULT_CACHE;
-    std::filesystem::path writeOutDirectory = detail::DEFAULT_OUT_CACHE;
+
+  struct tiffToolConfigs{
+    std::string tiffCache;
+    std::string tiffOutCache;
+    std::string cookiefile;
+    std::string cookiejar;
+    tiffToolConfigs(){
+      tiffCache    =detail::DEFAULT_CACHE;
+      tiffOutCache =detail::DEFAULT_OUT_CACHE;
+      cookiefile   =detail::DEFAULT_COOKIE_FILE;
+      cookiejar    =detail::DEFAULT_COOKIE_JAR;
+    }
   };
+
+  // struct configOptions {
+  //   std::filesystem::path cacheDirectory = detail::DEFAULT_CACHE;
+  //   std::filesystem::path writeOutDirectory = detail::DEFAULT_OUT_CACHE;
+  // };
   namespace detail {
-    inline configOptions& activeConfig() {
-      static configOptions cfg;
+
+    void setCPLSetConfigOptions();
+
+
+    inline tiffToolConfigs& activeConfig() {
+      static tiffToolConfigs cfg;
       return cfg;
     }
 

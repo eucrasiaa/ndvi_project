@@ -7,7 +7,7 @@ LDFLAGS  :=
 
 DEPFLAGS += -MMD -MP
 OBJ_DIR  := obj
-
+CXXFLAGS += -ggdb
 
 SRCD:=./src/
 
@@ -38,7 +38,7 @@ goBuild:
 
 
 # SRCS := $(wildcard srcs/*.cpp)
-SRCS := tiffCrop.cpp tiffFileUtils.cpp tests.cpp main.cpp  
+SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tests.cpp main.cpp  
 R_OBJS := $(patsubst srcs/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
 revis: $(R_OBJS)
 	$(CXX) $(CXXFLAGS) $^ -o ./bins/main $(LDFLAGS)

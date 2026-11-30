@@ -39,11 +39,11 @@ namespace tests{
     tiffBandGroup grp;
     const tiffBandGroup& cgrp = grp;
     // [] , at (), const
-    static_assert(std::is_same_v<decltype(tiffBandGroup{}[HLS::Red]), std::filesystem::path&>);
-    static_assert(std::is_same_v<decltype(tiffBandGroup{}.at(HLS::Red)), std::filesystem::path&>);
-    static_assert(std::is_same_v<decltype(tiffBandGroup{}.at(0)), std::filesystem::path&>);
-    static_assert(std::is_same_v<decltype(std::declval<const tiffBandGroup>()[HLS::Red]), const std::filesystem::path&>);
-    static_assert(std::is_same_v<decltype(std::declval<const tiffBandGroup>().at(HLS::Red)), const std::filesystem::path&>);
+    static_assert(std::is_same_v<decltype(tiffBandGroup{}[HLS::Red]), std::string&>);
+    static_assert(std::is_same_v<decltype(tiffBandGroup{}.at(HLS::Red)), std::string&>);
+    static_assert(std::is_same_v<decltype(tiffBandGroup{}.at(0)), std::string&>);
+    static_assert(std::is_same_v<decltype(std::declval<const tiffBandGroup>()[HLS::Red]), const std::string&>);
+    static_assert(std::is_same_v<decltype(std::declval<const tiffBandGroup>().at(HLS::Red)), const std::string&>);
     grp[HLS::Red] = "red.tif";
     return cgrp.at(HLS::Red) == "red.tif" && cgrp.red() == "red.tif";
   }

@@ -4,6 +4,7 @@
 #include <expected>
 #include <gdal_dataset.h>
 // #include 
+namespace tiffTools{
 struct Coord {
   double lon;
   double lat;
@@ -21,6 +22,18 @@ struct CTDeleter {
   }
 };
 
+struct pixelWindow{
+  int minCol;
+  int minRow;
+  int windowWidth;
+  int windowHeight;
+};
+
+
+
+// generally you'll probably wanna interact with this? 
+// areaOfInterest = USERS UNCONVERTED LONG/LAT! will convert here
+std::expected<pixelWindow, std::string_view> computePixelWindow(const GDALDataset& ds, const VecPair& areaOfInterest);
 
 // core in-place mutator! cause gdal does it in place, only run that when safe to actually in-place
 // span<double>? can catch VecPair + DynVecPair all the same no copy overhead basically :)
@@ -33,6 +46,7 @@ inline std::expected<void, std::string_view> transformInPlace(OGRCoordinateTrans
 
 // all of these are the quick fixed length ones for vecpair, always prefered!
 // PUBLIC MAIN ONE! give the user the default of keeping both. (does a copy!)
+//
 std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, const VecPair& pair); 
 // alt publics 
 std::expected<VecPair, std::string_view> transform(OGRCoordinateTransformation& ct, std::span<const double, 5> x, std::span<const double, 5> y);
@@ -58,3 +72,4 @@ std::expected<DynVecPair, std::string_view> transform(OGRCoordinateTransformatio
   // return getCTFromDataset(GDALDataset::FromHandle(hDS));
 }
 
+}

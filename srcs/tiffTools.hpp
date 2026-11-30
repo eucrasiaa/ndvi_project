@@ -9,9 +9,10 @@
 #include <print>
 
 namespace tiffTools {
-  inline void init(const configOptions& opts = {}) { 
+  inline void init(const tiffToolConfigs& opts = tiffToolConfigs()) { 
     detail::activeConfig()=opts;
     detail::ensureGDALInitialized();
-    std::print(" config: {} and {}", detail::activeConfig().cacheDirectory.string(), detail::activeConfig().writeOutDirectory.string());
+    detail::setCPLSetConfigOptions();
+    std::print(" config: {} and {}", detail::activeConfig().tiffCache, detail::activeConfig().tiffOutCache);
   }
 }

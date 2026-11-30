@@ -1,7 +1,8 @@
 #pragma once 
+#include "internalTiffToolsInit.hpp"
 #include "tiffBandGroup.hpp"
 namespace wFileUtils{ 
-  const std::filesystem::path cacheDir = "./new_cache";
+  // const std::filesystem::path cacheDir = "./new_cache";
   struct fileInfo{
     std::string date;
     std::string tile;
@@ -26,6 +27,6 @@ namespace wFileUtils{
     if (bandStr == "Fmask") return Fmask;
     return std::nullopt;
   }
-  std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT=wFileUtils::cacheDir);
+  std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT= tiffTools::detail::activeConfig().tiffCache);
 
 } // namespace

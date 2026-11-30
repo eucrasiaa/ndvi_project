@@ -60,28 +60,28 @@ class tiffBandGroup {
         //paths_ is an array, std:: underlying where HLS is an underlying size_t initialized to the COUNT in the enum, so they match size
         // return std::forward_like<Self>(self).paths_[std::to_underlying(band)];
       // }
-      [[nodiscard]] constexpr std::filesystem::path& operator[](HLS band) noexcept {
+      [[nodiscard]] constexpr std::string& operator[](HLS band) noexcept {
         return paths_[std::to_underlying(band)];
       }
 
-      [[nodiscard]] constexpr const std::filesystem::path& operator[](HLS band) const noexcept {
+      [[nodiscard]] constexpr const std::string& operator[](HLS band) const noexcept {
         return paths_[std::to_underlying(band)];
       }
 
 
-      [[nodiscard]] constexpr std::filesystem::path& at(HLS band) {
+      [[nodiscard]] constexpr std::string& at(HLS band) {
         return paths_.at(std::to_underlying(band));
       }
 
-      [[nodiscard]] constexpr const std::filesystem::path& at(HLS band) const {
+      [[nodiscard]] constexpr const std::string& at(HLS band) const {
         return paths_.at(std::to_underlying(band));
       }
 
-      [[nodiscard]] constexpr std::filesystem::path& at(std::size_t idx) {
+      [[nodiscard]] constexpr std::string& at(std::size_t idx) {
         return paths_.at(idx);
       }
 
-      [[nodiscard]] constexpr const std::filesystem::path& at(std::size_t idx) const {
+      [[nodiscard]] constexpr const std::string& at(std::size_t idx) const {
         return paths_.at(idx);
       }
     // just let std::array do the bounds check logic and exept! 
@@ -97,7 +97,7 @@ class tiffBandGroup {
     //    [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
 #define SHORTHAND(name, Enum) \
     [[nodiscard]] const auto& name()        const noexcept { return (*this)[Enum]; }
-    SHORTHAND(red, HLS::Red)
+      SHORTHAND(red, HLS::Red)
       SHORTHAND(green,HLS::Green)
       SHORTHAND(blue,HLS::Blue)
       SHORTHAND(nir_broad,HLS::NIR_Broad)
@@ -225,7 +225,9 @@ class tiffBandGroup {
 
 
   private:
-    std::array<std::filesystem::path, bandCount> paths_{};
+    // so filesystem path doesnt mess w/ 'https://' 
+    std::array<std::string, bandCount> paths_{};
+    // std::array<std::filesystem::path, bandCount> paths_{};
     // size_t _INT_BUILDER_IDX = 0;
     /*
        std::filesystem::path b02Path; // blue
@@ -289,13 +291,13 @@ struct std::formatter<tiffBandGroup> {
         obj.date,
         obj.dateRaw, 
         obj.tile, 
-        obj[HLS::B02].string(),
-        obj[HLS::B03].string(),
-        obj[HLS::B04].string(),
-        obj[HLS::B08].string(),
-        obj[HLS::B8A].string(),
-        obj[HLS::B11].string(),
-        obj[HLS::Fmask].string()
+        obj[HLS::B02],
+        obj[HLS::B03],
+        obj[HLS::B04],
+        obj[HLS::B08],
+        obj[HLS::B8A],
+        obj[HLS::B11],
+        obj[HLS::Fmask]
         );
   }
 };

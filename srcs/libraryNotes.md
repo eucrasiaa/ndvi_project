@@ -42,6 +42,9 @@ mostly a bitwise util for working with the FMask band (which is a bitpacked uint
   };
 
 
+### tiffIO.cpp/hpp 
+hopefully all GDALDataset is contained to here?
+
 ### tiffBandGroup.hpp  + tiffFileUtils
 tools for loading cached tiffs into nicer structures to work with!
 #### band enums:
