@@ -44,8 +44,8 @@ std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const Vec
        // gdalType<T>() maps int16_t->GDT_Int16, uint8_t->GDT_Byte, float->GDT_Float32
       tiffTools::gdalType<T>(), 0, 0);
   if (err != CE_None) return std::unexpected(std::string("RasterIO failed: ") + CPLGetLastErrorMsg());
-
-  return out; // ds closes automatically here via RAII
+// trust ds to auto close
+  return out; 
 
 }
 
