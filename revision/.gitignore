@@ -1,0 +1,8 @@
+*.tif
+*.tif.tmp*
+bins/
+*.txt
+obj/
+presentationtabs
+netscape_cookies.txt
+nasa_cookies.txt
