@@ -1,4 +1,14 @@
-*~
+*.tif
+*.tif.tmp*
+bins/
+*.txt
+obj/
+presentationtabs
+netscape_cookies.txt
+nasa_cookies.txt
+ 
+
+ ~
 *.o
 *.d
 *.tiff
@@ -11,27 +21,46 @@ webPoC/*.txt
 /out
 /file
 build/
-
-# data
-*.tif
-*.shp
-*.shx
-*.dbf
-*.prj
-*.cpg
 d_cache/
-new_cache/
+new_cache/ 
 
-# NASA Earthdata credentials / cookies - NEVER commit
-.netrc
-_netrc
-.env
-*.token
-netscape_cookies.txt
-nasa_cookies*.txt
-hls_cookies.txt
+.apikey.txt
 
-# python / ml outputs
-__pycache__/
-.venv/
-ml/out*/
+# *~
+# *.o
+# *.d
+# *.tiff
+# *.exe
+# obj/
+# tiffs/
+#
+# webPoC/*.txt
+# # compiled binaries
+# /out
+# /file
+# build/
+#
+# # data
+# *.tif
+# *.shp
+# *.shx
+# *.dbf
+# *.prj
+# *.cpg
+# d_cache/
+# new_cache/
+#
+# # NASA Earthdata credentials / cookies - NEVER commit
+# .netrc
+# _netrc
+# .env
+# *.token
+# netscape_cookies.txt
+# nasa_cookies*.txt
+# hls_cookies.txt
+#
+# # python / ml outputs
+# __pycache__/
+# .venv/
+# ml/out*/
+#

@@ -1,4 +1,0 @@
-CompileFlags:
-  CompilationDatabase: "build"
-  Add: [-std=c++23, -isystem, "/usr/include/gdal"]
-  Compiler: "/usr/bin/g++ "

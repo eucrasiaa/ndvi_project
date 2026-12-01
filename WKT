@@ -1,9 +1,0 @@
-POLYGON ((-76.718186 39.267439, -76.701569 39.267683, -76.701128 39.249350, -76.717736 39.249106, -76.718186 39.267439))
-
-tiff 32 float, high, UTM 18n 
-bands 04, 08
-
-
-[-76.718186, 39.249106, -76.701128, 39.267683]
-
-python /c/msys64/ucrt64/bin/gdal_polygonize.py "2023-02-04-00_00_2023-02-04-23_59_Sentinel-2_L1C_B04_(Raw).tiff" DEMO_REGION.shp -f "ESRI Shapefile"
