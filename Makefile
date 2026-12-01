@@ -50,8 +50,11 @@ goBuild:
 # SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tests.cpp main.cpp  
 # R_OBJS := $(patsubst srcs/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
 
-SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tiffIO.cpp tests.cpp  main.cpp
+SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tiffIO.cpp tests.cpp SDLView.cpp main.cpp
 R_OBJS := $(addprefix $(OBJ_DIR)/,$(SRCS:.cpp=.o))
+
+revis: CXXFLAGS += $(SDL2_CFLAGS)
+revis: LDFLAGS += $(SDL2_LDFLAGS)
 
 
 revis: $(R_OBJS)

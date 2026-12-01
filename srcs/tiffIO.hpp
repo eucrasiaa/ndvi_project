@@ -7,6 +7,8 @@
 #include <optional>
 #include <ranges>
 #include "VecPair.hpp"
+#include "tiffBandGroup.hpp"
+#include "tiffFileUtils.hpp"
 
 namespace tiffTools{
   template <typename T>
@@ -30,6 +32,7 @@ struct Raster {
   std::array<double, 6> geoTransform{};
   std::string crsWkt;
   std::optional<double> nodata;
+  std::optional<HLS> bandEnum;
 };
 template <typename T>
 struct std::formatter<Raster<T>> {

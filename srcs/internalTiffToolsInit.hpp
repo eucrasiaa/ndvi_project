@@ -64,6 +64,9 @@ namespace tiffTools{
       return cfg;
     }
 
+
+
+
     inline void ensureGDALInitialized() {
       static std::once_flag initFlag;
       std::call_once(initFlag, []() {
@@ -84,4 +87,5 @@ namespace tiffTools{
       return didInit;
     }
   } // namespace detail
+
 } // namespace tiffTools

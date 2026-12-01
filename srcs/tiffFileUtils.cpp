@@ -1,4 +1,5 @@
 #include "tiffFileUtils.hpp"
+#include <cstddef>
 #include <ranges>
 #include <map>
 #include <print>
@@ -11,7 +12,7 @@
 
 
 
-namespace wFileUtils{
+namespace tiffTools::fileUtils{
   std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT) {
     std::map<std::string, tiffBandGroup> groupMap;
     try {
@@ -21,10 +22,10 @@ namespace wFileUtils{
         const auto& ext = entry.path().extension();
         if (ext != ".tif" && ext != ".tiff") continue;
 
-        auto splitted = wFileUtils::int_splitTitle(entry.path().filename().string());
+        auto splitted = int_splitTitle(entry.path().filename().string());
         if (!splitted) continue;
 
-        auto band = wFileUtils::parseHLSBand(splitted->band);
+        auto band = parseHLSBand(splitted->band);
         if (!band) continue;
 
         // is new? insert
@@ -59,6 +60,35 @@ namespace wFileUtils{
   }
 
 
+  std::optional<fileInfo> int_splitTitleADV(std::string_view title){
+
+#if defined(DEBUG_EXTENDED) 
+    std::print("splitting  for band- {}: \n",title);
+#endif
+    const auto pos = title.rfind("HLS.");
+    if (pos == std::string_view::npos) {
+      return std::nullopt;
+    }
+    std::string_view filename = title.substr(pos);
+    auto tokens = filename | std::views::split('.') | std::ranges::to<std::vector<std::string>>();
+    // HLS, [1]: S30, [2]: T18STJ, [3]: 2026111T155711, [4]: v2, [5]: 0, [6]: B##, [7] tif
+    if (tokens.size() != 8 || tokens[0] != "HLS") {
+      return std::nullopt;
+    }
+    try{
+      return fileInfo {
+        .date = tokens[3],
+          .tile = tokens[2],
+          .band = tokens[6],
+          .bandEnum = parseHLSBand(tokens[2])
+      };  
+    } catch (const std::exception& e) {
+      std::print(stderr, "error in title parsing, of {}", e.what());
+      return std::nullopt;
+    }
+
+  }
+
   std::optional<fileInfo> int_splitTitle(std::string_view title){
 #if defined(DEBUG_EXTENDED) 
     std::print("splitting - {}: \n",title);
@@ -79,12 +109,13 @@ namespace wFileUtils{
         .date = tokens[3],
           .tile = tokens[2],
           .band = tokens[6],
-      };
+          .bandEnum = parseHLSBand(tokens[2])
+      };  
     } catch (const std::exception& e) {
 #if defined(DEBUG_EXTENDED) 
       std::print(stderr, "error in title parsing, of {}", e.what());
 #endif
-      return {};
+      return std::nullopt;
     }
     // for (auto const token : tokens) {
     //   auto s1 = std::ranges::to<std::string>(token);

@@ -1,14 +1,17 @@
 #pragma once 
 #include "internalTiffToolsInit.hpp"
 #include "tiffBandGroup.hpp"
-namespace wFileUtils{ 
+namespace tiffTools::fileUtils{ 
   // const std::filesystem::path cacheDir = "./new_cache";
   struct fileInfo{
     std::string date;
     std::string tile;
     std::string band;
+    std::optional<HLS> bandEnum; 
   };
   std::optional<fileInfo> int_splitTitle(std::string_view title);
+
+  std::optional<fileInfo> int_splitTitleADV(std::string_view title);
   constexpr std::optional<HLS> parseHLSBand(std::string_view bandStr) noexcept {
     using enum HLS;
     if (bandStr == "B01")   return B01;

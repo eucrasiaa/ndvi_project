@@ -24,7 +24,7 @@ enum class HLS : std::size_t {
   HLS_BAND(B11, Band_11, SWIR_1),
   HLS_BAND(B12, Band_12, SWIR_2),
   HLS_BAND(Fmask, Band_Fmask, QA_Mask),
-  COUNT
+  COUNT,
 };
 #undef HLS_BAND
 

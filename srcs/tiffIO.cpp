@@ -1,6 +1,7 @@
 #include "tiffIO.hpp"
 #include "internalTiffToolsInit.hpp"
 #include "tiffCrop.hpp"
+#include "tiffFileUtils.hpp"
 #include "tiffTools.hpp"
 #include <gdal_dataset.h>
 
@@ -9,13 +10,16 @@ std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const Vec
   if(!tiffTools::detail::isGDALInitialized()){
     tiffTools::init();
   }
-  if (!tiffTools::detail::isGDALConfigSet()){
+  // let try local files anyways 
+  if (uri.starts_with("/vsicurl/") && !tiffTools::detail::isGDALConfigSet()){
     return std::unexpected("no api token set? unable to proceed\n");
   }
   GDALDatasetUniquePtr ds(GDALDataset::Open(std::string(uri).c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
   if (!ds) return std::unexpected(std::string("Open failed: ") + CPLGetLastErrorMsg());
 
-
+    // auto outVecs = getCTFromDataset(ds).and_then(
+    //     [&areaOfInterest](auto&& ctExptd)-> std::expected<VecPair, std::string_view>{
+    //     // if (!ctExptd) { return std::unexpected("dataset lacks spatial reference (incompPixWin)"); }
   auto win = tiffTools::computePixelWindow(*ds, areaOfInterest);
   if (!win) return std::unexpected(std::string(win.error()));
   Raster<T> out;
@@ -23,6 +27,9 @@ std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const Vec
   out.height = win->height;
   out.data.resize(static_cast<size_t>(win->width) * win->height);
 
+  out.bandEnum = tiffTools::fileUtils::int_splitTitleADV(uri).and_then(&tiffTools::fileUtils::fileInfo::bandEnum);
+
+  // out.bandEnum = tiffTools::fileUtils::int_splitTitleADV(uri).and_then([](tiffTools::fileUtils::fileInfo val){return val.bandEnum;});
   std::array<double, 6> gt{};
   ds->GetGeoTransform(gt.data());
   out.geoTransform = gt;

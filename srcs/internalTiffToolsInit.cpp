@@ -22,6 +22,8 @@ namespace tiffTools{
    
       
       std::print(" \nkeyfile {}\n, ", cfg.keyFile);
+
+
       if (const char* envToken = std::getenv("EARTHDATA_TOKEN"); envToken != nullptr && envToken[0] != '\0') {
         std::string authHeader = std::string("Authorization: Bearer ") + envToken;
         gdalConfigState().store(true, std::memory_order_release);
