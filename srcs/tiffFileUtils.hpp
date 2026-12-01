@@ -30,6 +30,27 @@ namespace tiffTools::fileUtils{
     if (bandStr == "Fmask") return Fmask;
     return std::nullopt;
   }
+
+  constexpr std::string_view toString(HLS band) noexcept {
+    using enum HLS;
+    switch (band) {
+      case B01: return "B01";
+      case B02: return "B02";
+      case B03: return "B03";
+      case B04: return "B04";
+      case B05: return "B05";
+      case B06: return "B06";
+      case B07: return "B07";
+      case B08: return "B08";
+      case B8A: return "B8A";
+      case B09: return "B09";
+      case B10: return "B10";
+      case B11: return "B11";
+      case B12: return "B12";
+      case Fmask: return "Fmask";
+      default: return "ERR!!!!!";
+    }
+  }
   std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT= tiffTools::detail::activeConfig().tiffCache);
 
 } // namespace

@@ -5,17 +5,49 @@
 #include "tiffTools.hpp"
 #include <gdal_dataset.h>
 
-template <typename T>
+template <tiffTools::GDALPixelType T>
+std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const VecPair& areaOfInterest, HLS band){
+
+  std::string_view base = uri;
+  // cut extensiion
+  if (base.ends_with(".tif")) {
+    base.remove_suffix(4); // "...v2.0.B11"
+    if (auto lastDot = base.rfind('.'); lastDot != std::string_view::npos) {
+      base = base.substr(0, lastDot + 1); // cuut path 
+    }
+  }
+  // now  form of .v2. !
+  std::string targetPath = std::format("{}{}.tif", base, tiffTools::fileUtils::toString(band));
+  return readWindow<T>(targetPath, areaOfInterest);
+}
+
+
+template <tiffTools::GDALPixelType T>
 std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const VecPair& areaOfInterest){
   if(!tiffTools::detail::isGDALInitialized()){
     tiffTools::init();
   }
+  std::string targetPath(uri);
   // let try local files anyways 
-  if (uri.starts_with("/vsicurl/") && !tiffTools::detail::isGDALConfigSet()){
-    return std::unexpected("no api token set? unable to proceed\n");
+  if (uri.starts_with("/vsicurl/")){
+    auto lastSlash = uri.find_last_of('/');
+    if (lastSlash != std::string_view::npos) {
+      std::filesystem::path cachedFile = std::filesystem::path(tiffTools::detail::activeConfig().tiffCache) / uri.substr(lastSlash + 1);
+      if (std::filesystem::exists(cachedFile)) {
+        std::print(stderr, "trying cache, actually!\n");
+        targetPath = cachedFile.string();
+      }
+    }
+    if (targetPath.starts_with("/vsicurl/") && !tiffTools::detail::isGDALConfigSet()) {
+      return std::unexpected("no api token set? unable to proceed\n");
+    }
+  // } && !tiffTools::detail::isGDALConfigSet()){
+  //   return std::unexpected("no api token set? unable to proceed\n");
   }
-  GDALDatasetUniquePtr ds(GDALDataset::Open(std::string(uri).c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
-  if (!ds) return std::unexpected(std::string("Open failed: ") + CPLGetLastErrorMsg());
+  // GDALDatasetUniquePtr ds(GDALDataset::Open(std::string(uri).c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
+
+  GDALDatasetUniquePtr ds(GDALDataset::Open(std::string(targetPath).c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
+if (!ds) return std::unexpected(std::string("Open failed: ") + CPLGetLastErrorMsg());
 
     // auto outVecs = getCTFromDataset(ds).and_then(
     //     [&areaOfInterest](auto&& ctExptd)-> std::expected<VecPair, std::string_view>{

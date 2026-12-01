@@ -1,6 +1,65 @@
-
-
 main -> testing stuff 
+
+BASIC USE:
+
+OPTIONAL: set custom config?
+- will auto set config once safely if not called. rerun init to update config if needed
+
+tiffTools::init( Config )
+defaults:
+cache-> "./new_cache"; 
+write-> "./out_cache"; (not used)
+apikey->"./.apikey.txt"; (or passed as a Env var of `EARTHDATA_TOKEN`)
+- api optional, only if attempting to access non cached files 
+cookie file -> "netscape_cookies.txt" 
+cookie jar -> "nasa_cookies.txt";
+
+struct tiffToolConfigs{
+    std::string tiffCache;
+    std::string tiffOutCache;
+    std::string keyFile;
+    std::string cookiefile;
+    std::string cookiejar; 
+}
+
+
+given a geoJSON (as const val, argc, etc. just make a string_view of it)
+`"[[-76.666177 39.270404] [-76.666177 39.298041] [-76.611228 39.298041] [-76.611228 39.270404] [-76.666177 39.270404]]"` 
+build an areaOfInterest ! 
+
+`VecPair areaOfInterest = buildVecPair('STRING OF COORDS');`
+
+open a tiff file:
+- format of "/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/...(rest)"
+    - ...BAND.tif (specific band)
+    - ...v2. (no band selected)
+
+std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const VecPair& areaOfInterest,(OPT: HLS band))
+will return a "Raster" object of that requested band!
+
+all the processing or viewing ones take in that raster :)
+
+
+future:
+GDALWarp:
+- trusting that we wont need it for demo... just pick within a tile god please.
+
+vsiCurlAtomic?  
+- 10+ dates x 5-7 bands  = tons of GBS, just std::jthread like readWindow prolly lol 
+- explore cache later
+
+writeback logic: 
+- might be worth to drop a multiband crop just for ref? but for now i just write a ndvi,ndwi.tif
+
+
+
+### tiffProcess.cpp hpp 
+`Raster<float> normalizedDiff(Raster a, Raster b, Raster fmask = null)`
+    generic wrapper for normalized diff, eg : ndiff(NIR,R) = NDVI, ndiff(B8A, B11) or whatevrr for = NDWI
+  
+`std::optional<Raster<T>> computeDiff(const Raster<T>& first, const Raster<T>& second, const Rest&... rest)`
+- just does a subtraction 
+
 
 ### VecPair.hpp + VecPairUtils.hpp:
 2@5 float arrays basically 
@@ -45,7 +104,7 @@ mostly a bitwise util for working with the FMask band (which is a bitpacked uint
     Water          = 1u << 5, 
     AOTLevel       = 3u << 6, 
   };
-
+a isMasked(uint8_t) util
 
 ### tiffIO.cpp/hpp 
 hopefully all GDALDataset opening closing is contained to here?

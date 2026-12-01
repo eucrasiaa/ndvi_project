@@ -4,7 +4,8 @@
 
  
 
-namespace FMask{
+namespace tiffTools::mask{
+
   enum class bits : uint8_t{
     Cirrus         = 1u << 0, Ci    = Cirrus,         // 0 
     Cloud          = 1u << 1, Cl    = Cloud,          // 1
@@ -25,6 +26,10 @@ namespace FMask{
   }
   constexpr uint8_t getAOTLevel(uint8_t mask) noexcept {
     return (mask & static_cast<uint8_t>(bits::AOTLevel)) >> 6;
+  }
+
+  inline bool isMasked(uint8_t fmask){
+    return (fmask & std::to_underlying(bits::Cloud | bits::AdjCloudShadow | bits::CloudShadow | bits::Cirrus)); 
   }
 
 }//namespace

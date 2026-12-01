@@ -1,7 +1,26 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_video.h>
+#include <type_traits>
 #include "SDLView.hpp"
 namespace tiffTools::SDL{
+  constexpr float GRADIENT_BAR = 0.5f;
+
+  SDL_Color GetRedToGreenColor(float t) {
+    if (!(t > 0.0f)) return {255, 0, 0, 255};
+    if (t >= 1.0f) return {0, 255, 0, 255};
+    Uint8 r = 255;
+    Uint8 g = 255;
+
+    if (t < GRADIENT_BAR) {
+      g = static_cast<Uint8>((t / GRADIENT_BAR) * 255.0f + 0.5f);
+    } else {
+      const float factor = (t - GRADIENT_BAR) / (1.0f - GRADIENT_BAR);
+      r = static_cast<Uint8>((1.0f - factor) * 255.0f + 0.5f);
+    }
+
+    return {r, g, 0, 255};
+  }
+
   // namespace detail{
     constexpr int map_to_byte(int value, int max_val) noexcept {
       if (max_val <= 0) return 0;
@@ -70,18 +89,29 @@ namespace tiffTools::SDL{
 
         case Mode::SINGLE:
           {
-            int max = std::ranges::max(rasters[0].data);
+            T maxVal = T{0};
+            if constexpr (!std::is_floating_point_v<T>) {
+              maxVal = std::ranges::max(rasters[0].data);
+            }
             for (int y = 0; y < height; ++y) {
               for (int x = 0; x < width; ++x) {
                 size_t srcIdx = static_cast<size_t>(y) * width + x;
-                // size_t srcIdx = (y * 2) * (x * 2);
-                // expect passed in R -> G -> B
-                uint8_t gray =  map_to_byte( rasters[0].data[srcIdx], max);
-                // uint8_t g =  map_to_byte( rasters[0][srcIdx], gMax);
-                // uint8_t r =  map_to_byte( rasters[0][srcIdx], rMax);
-                // uint8_t g =  map_to_byte(b3.intVec[srcIdx], b3max);
-                // uint8_t r =  map_to_byte(b4.intVec[srcIdx], b4max);
-                pixels[y * width + x] = (255 << 24) | (gray << 16) | (gray << 8) | gray;
+                const T val = rasters[0].data[srcIdx];
+                uint32_t calcPx = 0xFF000000; 
+
+                if constexpr (std::is_floating_point_v<T>) {
+                  if (val > T{-9998}) {
+                    // static_cast<float>(val) -> [0.0, 1.0] range   red== <0 
+                    // static_cast<float>(val) + 1.0f) * 0.5f  -> [-1.0, 1.0] range
+                    const float normalized = static_cast<float>(val);
+                    const SDL_Color c = GetRedToGreenColor(normalized);
+                    calcPx = (255u << 24) | (uint32_t(c.r) << 16) | (uint32_t(c.g) << 8) | uint32_t(c.b);
+                  }
+                } else {
+                  const uint8_t gray = map_to_byte(val, static_cast<int>(maxVal));
+                  calcPx = (255u << 24) | (uint32_t(gray) << 16) | (uint32_t(gray) << 8) | uint32_t(gray);
+                }
+                pixels[y * width + x] = calcPx;
               }
             }
           }

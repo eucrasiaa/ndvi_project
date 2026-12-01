@@ -14,7 +14,7 @@ namespace tiffTools{
     constexpr std::string_view DEFAULT_KEY_FILE = "./.apikey.txt";
 
     constexpr std::string_view DEFAULT_COOKIE_FILE = "netscape_cookies.txt";
-    constexpr std::string_view DEFAULT_COOKIE_JAR = "netscape_cookies.txt";
+    constexpr std::string_view DEFAULT_COOKIE_JAR = "nasa_cookies.txt";
   }
 
   struct tiffToolConfigs{
