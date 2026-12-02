@@ -1,6 +1,9 @@
 #pragma once
 #include <concepts>
-#include <print>
+#include <cstdio>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
 template <typename F>
 struct NamedTest {
   std::string_view name;
@@ -24,16 +27,22 @@ namespace tests{
   }
   template <typename... Tests>
   requires (std::predicate<decltype(Tests::func)> && ...)
-    void helper_runTests(Tests... tests) {
+    bool helper_runTests(Tests... tests) {
+      bool allPassed = true;
       auto run_one = [](const auto& t) {
-        if (t.func()) {
-          std::print("[PASSED] {}\n", t.name);
+        const bool passed = t.func();
+        if (passed) {
+          std::fprintf(stdout, "[PASSED] %.*s\n",
+                       static_cast<int>(t.name.size()), t.name.data());
         } else {
-          std::print("[FAILED] {}\n", t.name);
+          std::fprintf(stderr, "[FAILED] %.*s\n",
+                       static_cast<int>(t.name.size()), t.name.data());
         }
+        return passed;
       };
 
-      (run_one(tests), ...);
+      ((allPassed = run_one(tests) && allPassed), ...);
+      return allPassed;
     }
 
   bool tryToMultiRegister();
@@ -47,15 +56,22 @@ namespace tests{
 
 #define TEST_CASE(fn) NamedTest{#fn, fn}
 
-  inline void runAllTests(){
-    helper_runTests(
+  bool normalizedDiffUsesNirFirst();
+  bool clipsAndWritesNdviGeoTiff();
+  bool readsGoSceneManifest();
+
+  inline bool runAllTests(){
+    return helper_runTests(
         TEST_CASE(tryToMultiRegister),
         TEST_CASE(allGroupConstructorsWorkRightLValRVal),
         TEST_CASE(groupCorrectBoundsFailures),
         TEST_CASE(groupEnumsAliasesAllSync),
         TEST_CASE(slotProxyActuallyWorks),
         TEST_CASE(slotProxyProperErrors),
-        TEST_CASE(testHasBands_andVariadic)
+        TEST_CASE(testHasBands_andVariadic),
+        TEST_CASE(normalizedDiffUsesNirFirst),
+        TEST_CASE(clipsAndWritesNdviGeoTiff),
+        TEST_CASE(readsGoSceneManifest)
         // TEST_CASE()
         );
   }

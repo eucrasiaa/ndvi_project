@@ -4,6 +4,7 @@
 #include "tiffFileUtils.hpp"
 #include "tiffTools.hpp"
 #include <gdal_dataset.h>
+#include <cstdio>
 
 template <tiffTools::GDALPixelType T>
 std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const VecPair& areaOfInterest, HLS band){
@@ -34,7 +35,7 @@ std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const Vec
     if (lastSlash != std::string_view::npos) {
       std::filesystem::path cachedFile = std::filesystem::path(tiffTools::detail::activeConfig().tiffCache) / uri.substr(lastSlash + 1);
       if (std::filesystem::exists(cachedFile)) {
-        std::print(stderr, "trying cache, actually!\n");
+        std::fputs("Using cached raster file.\n", stderr);
         targetPath = cachedFile.string();
       }
     }
@@ -46,8 +47,18 @@ std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const Vec
   }
   // GDALDatasetUniquePtr ds(GDALDataset::Open(std::string(uri).c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
 
-  GDALDatasetUniquePtr ds(GDALDataset::Open(std::string(targetPath).c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
-if (!ds) return std::unexpected(std::string("Open failed: ") + CPLGetLastErrorMsg());
+  CPLErrorReset();
+  GDALDatasetUniquePtr ds(GDALDataset::Open(
+      targetPath.c_str(), GDAL_OF_RASTER | GDAL_OF_READONLY));
+  if (!ds) {
+    const char* message = CPLGetLastErrorMsg();
+    if (message && message[0] != '\0') {
+      return std::unexpected(std::string("Open failed: ") + message);
+    }
+    return std::unexpected(
+        "Open failed with no GDAL detail; check Earthdata authentication, "
+        "network access, and the band URL");
+  }
 
     // auto outVecs = getCTFromDataset(ds).and_then(
     //     [&areaOfInterest](auto&& ctExptd)-> std::expected<VecPair, std::string_view>{

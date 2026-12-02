@@ -1,7 +1,6 @@
 package main
 
 //https://pkg.go.dev/github.com/tzneal/coordconv#section-readme
-
 import (
 	"context"
 	"encoding/json"
@@ -11,33 +10,62 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"strconv"
-	// "sync"
-
-	// "://github.com"
-	"github.com/golang/geo/s2"
-	"github.com/tzneal/coordconv"
+	"path/filepath"
+	"runtime"
+	"time"
 )
 
-var downloadSem = make(chan struct{}, 2)
-type Geometry struct {
-	Type        string        `json:"type"`
-	Coordinates [][][]float64 `json:"coordinates"`
-}
-// func main() {
-//     fmt.Println("hiya, will!")
-// }
-var templates = template.Must(template.ParseFiles("templates/index.html"))
-func main() {
+var analysisSem = make(chan struct{}, 2)
+var cmrEndpoint = cmrSearchEndpoint
+var webJobRoot = filepath.Join("out_cache", "web-ndvi")
+var ndviWorkerInvoker = invokeNDVIWorker
 
+var templates = template.Must(template.ParseFiles("templates/index.html"))
+
+type workerSceneResult struct {
+	Title       string   `json:"title"`
+	Tile        string   `json:"tile"`
+	Date        string   `json:"date"`
+	CloudCover  float64  `json:"cloud_cover"`
+	Status      string   `json:"status"`
+	Output      string   `json:"output"`
+	ValidPixels *uint64  `json:"valid_pixels"`
+	MeanNDVI    *float64 `json:"mean_ndvi"`
+	MinNDVI     *float64 `json:"min_ndvi"`
+	MaxNDVI     *float64 `json:"max_ndvi"`
+	Error       *string  `json:"error"`
+}
+
+type analysisResponse struct {
+	StartDate string              `json:"start_date"`
+	EndDate   string              `json:"end_date"`
+	Selected  int                 `json:"selected"`
+	Succeeded int                 `json:"succeeded"`
+	Failed    int                 `json:"failed"`
+	Scenes    []workerSceneResult `json:"scenes"`
+}
+
+type apiError struct {
+	Error string `json:"error"`
+}
+
+type sceneManifest struct {
+	Scenes []Scene `json:"scenes"`
+}
+
+func main() {
 	fs := http.FileServer(http.Dir("templates"))
 	http.Handle("/templates/", http.StripPrefix("/templates/", fs))
-
 	http.HandleFunc("/", handleHome)
 	http.HandleFunc("/api/submit-gis", handleSendMessage)
+
+	server := &http.Server{
+		Addr:              ":8080",
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 	fmt.Println("Server starting on http://localhost:8080...")
-	if err := http.ListenAndServe(":8080", nil); err != nil {
-		panic(err)
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatal(err)
 	}
 }
 
@@ -46,150 +74,167 @@ func handleHome(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	templates.ExecuteTemplate(w, "index.html", nil)
+	if err := templates.ExecuteTemplate(w, "index.html", nil); err != nil {
+		http.Error(w, "Could not render the application page", http.StatusInternalServerError)
+	}
 }
 
 func handleSendMessage(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		writeAPIError(w, http.StatusMethodNotAllowed, "POST is required")
 		return
 	}
-	err := r.ParseForm()
+	if err := r.ParseMultipartForm(32 << 20); err != nil && err != http.ErrNotMultipart {
+		writeAPIError(w, http.StatusBadRequest, "Could not parse form data")
+		return
+	}
+
+	var geometry Geometry
+	if err := json.Unmarshal([]byte(r.FormValue("geometry")), &geometry); err != nil {
+		writeAPIError(w, http.StatusBadRequest,
+			"Choose the rectangle tool and click two opposite corners before submitting")
+		return
+	}
+	if _, err := geometryBounds(geometry); err != nil {
+		writeAPIError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	start, end, err := parseDateRange(r.FormValue("date_range"))
 	if err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
+		writeAPIError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-  // for debug  sake. tighter dates later is prolly better?
-	justYearStr := r.FormValue("year_only")
-	justYear, err := strconv.Atoi(justYearStr)
-	//  end
-	geometryJson := r.FormValue("geometry")
-	dateStr := r.FormValue("date_range")
-
-	date, err := strconv.Atoi(dateStr)
-	fmt.Print("\n\n\n ===-=== recieved request: \n \n" )
-
-	var geo Geometry
-
-	var errConv error 
-	var fullMGRS string
-	if err := json.Unmarshal([]byte(geometryJson), &geo); err != nil {
-		http.Error(w, "miscontrusted geometry JSON structure", http.StatusBadRequest)
+	if selectionMode := r.FormValue("granule_mode"); selectionMode != "" && selectionMode != "monthly" {
+		writeAPIError(w, http.StatusBadRequest,
+			"Only monthly lowest-cloud scene selection is supported")
 		return
 	}
-	if len(geo.Coordinates) == 0 || len(geo.Coordinates[0]) == 0 {
-		http.Error(w, "empty geometry coordinates", http.StatusBadRequest)
+
+	select {
+	case analysisSem <- struct{}{}:
+		defer func() { <-analysisSem }()
+	case <-r.Context().Done():
+		writeAPIError(w, http.StatusRequestTimeout, "Request was cancelled")
 		return
 	}
-	uniqueTiles := make(map[string]struct{})
 
-	for _,item := range geo.Coordinates{
-		fmt.Println(item);
-	}
-	for _, ring := range geo.Coordinates {
-		for _, point := range ring {
-			if len(point) < 2 {
-				continue
-			}
-			lng := point[0]
-			lat := point[1]
-			latLng := s2.LatLngFromDegrees(lat, lng)
-			fullMGRS, errConv  = coordconv.DefaultMGRSConverter.ConvertFromGeodetic(latLng, 5)
-			if errConv != nil {
-				log.Printf("Failed to convert coordinates [%f, %f]: %v", lng, lat, errConv)
-				continue
-			}
-			if len(fullMGRS) >= 5 {
-				tile := fullMGRS[0:5]
-				uniqueTiles[tile] = struct{}{}
-				fmt.Printf("Lng/Lat: [%f, %f] -> MGRS: %s,  \tTrim: %s\n", lng, lat, fullMGRS, tile)
-			}
-
-		}
-			// fmt.Printf("Lng/Lat: [%f, %f] -> MGRS: %s,  \tTrim: %s\n", lng, lat, fullMGRS, fullMGRS[0:5])
-		
-	}
-	if len(uniqueTiles) == 0 {
-		http.Error(w, "no valid MGRS tiles found for geometry", http.StatusBadRequest)
+	client := &http.Client{Timeout: 90 * time.Second}
+	scenes, err := findMonthlyScenes(
+		r.Context(), client, cmrEndpoint, geometry,
+		start.Format("2006-01-02"), end.Format("2006-01-02"))
+	if err != nil {
+		writeAPIError(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	fmt.Printf("polygon with %d coordinate points across %d unique tiles\n", len(geo.Coordinates[0]), len(uniqueTiles))
-	fmt.Printf("debug just as year pass: %d\n", justYear)
-	fmt.Printf("FANCY Date pass: %d\n", date)
 
-	// this overwrites LOL
-	// urls := fromYear(justYear, fullMGRS[0:5])
-	// urls := fromYear(date, fullMGRS[0:5])
-	// ok proper gathering
-	var allURLs []string
-	for tile := range uniqueTiles {
-		tileURLs := fromYear(justYear, tile)
-		allURLs = append(allURLs, tileURLs...)
-	}
-
-	if err := fetchGranules(r.Context(), allURLs); err != nil {
-		log.Printf("Download failed: %v", err)
-		http.Error(w, "Failed to fetch granules", http.StatusInternalServerError)
+	result, err := runAnalysisWorker(r.Context(), geometry, scenes, start, end)
+	if err != nil {
+		log.Printf("NDVI worker failed: %v", err)
+		writeAPIError(w, http.StatusInternalServerError,
+			"NDVI processing failed. Check the server output and Earthdata configuration.")
 		return
 	}
-	log.Println("All commands finished. Ready for next run.")
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Data successfully parsed and granules fetched!"))
-
-
-
-
-
-	// log.Println("All commands finished. Ready for next run.")
-	// var wg sync.WaitGroup
-	//
-	// for _, cmdStr := range urls {
-	// 	wg.Add(1)
-	// 	go func(c string) {
-	// 		defer wg.Done()
-	// 		log.Printf("attempting: ./bins/vsdiurl %s", c)	
-	// 		cmd := exec.Command("./bins/vsicurl", c)
-	// 		cmd.Env = os.Environ() 
-	// 		out, err := cmd.CombinedOutput()
-	// 		if err != nil {
-	//    		log.Printf("error on %s: %v | Details: %s", c, err, string(out))
-	// 			return
-	// 		}
-	// 		log.Printf("output: %s", string(out))
-	// 	}(cmdStr) 
-	// }
-	//
-	// wg.Wait() 
-	log.Println("All commands finished. Ready for next run.")
+	writeJSON(w, http.StatusOK, result)
 }
 
-func fetchGranules(ctx context.Context, urls []string) error {
-	if len(urls) == 0 {
-		return nil
+func runAnalysisWorker(ctx context.Context, geometry Geometry, scenes []Scene,
+	start, end time.Time) (analysisResponse, error) {
+	if err := os.MkdirAll(webJobRoot, 0o755); err != nil {
+		return analysisResponse{}, fmt.Errorf("create job directory: %w", err)
 	}
-
-	// Acquire semaphore slot (respecting HTTP request cancellation)
-	select {
-	case downloadSem <- struct{}{}:
-		defer func() { <-downloadSem }()
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-
-	log.Printf("batch fetching %d granules via ./bins/vsicurl", len(urls))
-
-	// Pass all URLs as argv[1..N] in one process launch
-	cmd := exec.CommandContext(ctx, "./bins/vsicurl", urls...)
-	cmd.Env = os.Environ()
-
-	out, err := cmd.CombinedOutput()
+	jobDir, err := os.MkdirTemp(webJobRoot, "run-")
 	if err != nil {
-		log.Printf("batch error: %v | Details: %s", err, string(out))
-		return fmt.Errorf("vsicurl batch failed: %w", err)
+		return analysisResponse{}, fmt.Errorf("create job workspace: %w", err)
 	}
 
-	if len(out) > 0 {
-		log.Printf("output: %s", string(out))
+	aoiPath := filepath.Join(jobDir, "aoi.geojson")
+	manifestPath := filepath.Join(jobDir, "scenes.json")
+	outputDir := filepath.Join(jobDir, "results")
+	if err := writeJSONFile(aoiPath, geometry); err != nil {
+		return analysisResponse{}, fmt.Errorf("write AOI: %w", err)
+	}
+	if err := writeJSONFile(manifestPath, sceneManifest{Scenes: scenes}); err != nil {
+		return analysisResponse{}, fmt.Errorf("write scene manifest: %w", err)
+	}
+
+	if err := ndviWorkerInvoker(ctx, aoiPath, manifestPath, outputDir); err != nil {
+		return analysisResponse{}, err
+	}
+	resultBytes, err := os.ReadFile(filepath.Join(outputDir, "results.json"))
+	if err != nil {
+		return analysisResponse{}, fmt.Errorf("read worker results: %w", err)
+	}
+	var result struct {
+		Scenes []workerSceneResult `json:"scenes"`
+	}
+	if err := json.Unmarshal(resultBytes, &result); err != nil {
+		return analysisResponse{}, fmt.Errorf("decode worker results: %w", err)
+	}
+	if len(result.Scenes) != len(scenes) {
+		return analysisResponse{}, fmt.Errorf("worker returned %d results for %d scenes",
+			len(result.Scenes), len(scenes))
+	}
+
+	response := analysisResponse{
+		StartDate: start.Format("2006-01-02"),
+		EndDate:   end.Format("2006-01-02"),
+		Selected:  len(scenes),
+		Scenes:    result.Scenes,
+	}
+	for _, scene := range result.Scenes {
+		if scene.Status == "ok" {
+			response.Succeeded++
+		} else {
+			response.Failed++
+		}
+	}
+	return response, nil
+}
+
+func invokeNDVIWorker(ctx context.Context, aoiPath, manifestPath, outputDir string) error {
+	workerPath := os.Getenv("NDVI_WORKER_PATH")
+	if workerPath == "" {
+		name := "ndvi-worker"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		workerPath = filepath.Join("bins", name)
+	}
+	workerPath, err := filepath.Abs(workerPath)
+	if err != nil {
+		return fmt.Errorf("resolve worker path: %w", err)
+	}
+	cmd := exec.CommandContext(ctx, workerPath,
+		"--aoi", aoiPath,
+		"--manifest", manifestPath,
+		"--output", outputDir)
+	cmd.Env = os.Environ()
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("worker process returned an error: %w", err)
 	}
 	return nil
+}
+
+func writeJSONFile(path string, value any) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	if err := json.NewEncoder(file).Encode(value); err != nil {
+		return err
+	}
+	return file.Sync()
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		log.Printf("write API response: %v", err)
+	}
+}
+
+func writeAPIError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, apiError{Error: message})
 }
