@@ -1,5 +1,18 @@
 CXX  :=clang++ 
 CXXFLAGS := -std=c++23 -Wall #-Wextra # -Wpedantic
+GO ?= go
+
+ifeq ($(OS),Windows_NT)
+MAIN_OUTPUT := ./bins/main.exe
+NDVI_WORKER_OUTPUT := ./bins/ndvi-worker.exe
+VISCURL_OUTPUT := ./bins/vsicurl.exe
+GOWEBSERVER_OUTPUT := bins/gowebserver.exe
+else
+MAIN_OUTPUT := ./bins/main
+NDVI_WORKER_OUTPUT := ./bins/ndvi-worker
+VISCURL_OUTPUT := ./bins/vsicurl
+GOWEBSERVER_OUTPUT := bins/gowebserver
+endif
 
 # CXXFLAGS += -MMD -MP 
 INCLUDES :=
@@ -18,9 +31,9 @@ else ifeq ($(dbg),n)
 endif
 
 #gdal 
-INCLUDES += -Iinclude -I/ucrt64/include/gdal -I/usr/include/gdal
+INCLUDES += -Iinclude -I/ucrt64/include -I/usr/include/gdal
 LDFLAGS  += -L/ucrt64/lib -L/usr/lib -lgdal
-.DEFAULT_GOAL := noSDL
+.DEFAULT_GOAL := revis
 
 #sdl2
 
@@ -38,11 +51,11 @@ SDL2_LDFLAGS = $(shell sdl2-config --libs)
 # optimize: $(TARGET)
 # release: CXXFLAGS += -O2 -flto -march=native -finline-small-functions
 
-go: $
-	go run main.go json.go
+go:
+	"$(GO)" run main.go json.go
 
 goBuild:
-	go build -o bins/gowebserver
+	"$(GO)" build -o $(GOWEBSERVER_OUTPUT)
 
 
 
@@ -50,19 +63,27 @@ goBuild:
 # SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tests.cpp main.cpp  
 # R_OBJS := $(patsubst srcs/%.cpp,$(OBJ_DIR)/%.o,$(SRCS))
 
-SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tiffIO.cpp tiffProcess.cpp tests.cpp SDLView.cpp main.cpp
+SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tiffIO.cpp tiffProcess.cpp rasterOutput.cpp hlsCatalog.cpp tests.cpp SDLView.cpp main.cpp
 R_OBJS := $(addprefix $(OBJ_DIR)/,$(SRCS:.cpp=.o))
+
+NDVI_WORKER_SRCS := tiffCrop.cpp tiffFileUtils.cpp internalTiffToolsInit.cpp tiffIO.cpp tiffProcess.cpp rasterOutput.cpp hlsCatalog.cpp tests.cpp ndviWorker.cpp
+NDVI_WORKER_OBJS := $(addprefix $(OBJ_DIR)/,$(NDVI_WORKER_SRCS:.cpp=.o))
 
 revis: CXXFLAGS += $(SDL2_CFLAGS)
 revis: LDFLAGS += $(SDL2_LDFLAGS)
-
-
 revis: $(R_OBJS)
 	@mkdir -p bins
-	$(CXX) $(CXXFLAGS) $^ -o ./bins/main $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $^ -o $(MAIN_OUTPUT) $(LDFLAGS)
+
+ndvi-worker: $(NDVI_WORKER_OBJS)
+	@mkdir -p bins
+	$(CXX) $(CXXFLAGS) $^ -o $(NDVI_WORKER_OUTPUT) $(LDFLAGS)
+
+test: ndvi-worker
+	$(NDVI_WORKER_OUTPUT) --self-test
 
 vsicurl: $(OBJ_DIR)/vsicurl.o
-	$(CXX) $(CXXFLAGS) $^ -o ./bins/$@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $^ -o $(VISCURL_OUTPUT) $(LDFLAGS)
 
 # vsicurl: $(OBJ_DIR)/vsicurl.o
 # 	$(CXX) $(CXXFLAGS) $^ -o ./bins/$@ $(LDFLAGS)
@@ -74,8 +95,9 @@ vsicurl: $(OBJ_DIR)/vsicurl.o
 
 
 R_DEPS := $(addprefix $(OBJ_DIR)/deps/,$(SRCS:.cpp=.d))
+NDVI_WORKER_DEPS := $(addprefix $(OBJ_DIR)/deps/,$(NDVI_WORKER_SRCS:.cpp=.d))
 OLD_DEPS := $(addprefix $(OBJ_DIR)/deps/,$(addsuffix .d,$(sort $(OLD_TIFFVIS_NAMES) $(OLD_TIFFINFO_NAMES))))
-DEPS := $(R_DEPS) $(OLD_DEPS)
+DEPS := $(R_DEPS) $(NDVI_WORKER_DEPS) $(OLD_DEPS)
 
 OLD_TIFFVIS_NAMES    := CacheRead NDVI_NDWI tiffVisualizer
 OLD_TIFFINFO_NAMES := CacheRead tiffInfo

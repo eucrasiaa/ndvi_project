@@ -1,3 +1,41 @@
+
+```sh
+make -j2 revis
+make -j2 ndvi-worker
+make test
+```
+
+Run the website from the repository root with `make go`, then open
+`http://localhost:8080`. Draw a rectangle, choose a date range, and select
+**Analyze rectangle**. The Makefile uses `go` from your `PATH` by default. If
+needed, choose another Go executable with `make GO=go.exe go` or
+`make GO=/path/to/go go`. Protected granules require `EARTHDATA_TOKEN` in the
+Go server's environment or a local `.apikey.txt`. Never commit credentials.
+The website selects the lowest-cloud scene per tile each month. A scene with
+no valid pixels after cloud and quality masking is reported without NDVI output;
+this is not necessarily a date-range problem.
+
+### PowerShell
+
+When using `.apikey.txt` and clearing stale process-local overrides, stop the
+server with **Ctrl+C**, then run these commands in PowerShell before starting it:
+
+```powershell
+Remove-Item Env:EARTHDATA_TOKEN -ErrorAction SilentlyContinue
+Remove-Item Env:NDVI_WORKER_PATH -ErrorAction SilentlyContinue
+make go
+```
+
+These commands affect only the current PowerShell session. If using the
+`EARTHDATA_TOKEN` environment variable for authentication, do not remove it.
+To select a specific Go executable from PowerShell, for example:
+`make GO='C:/path/to/go.exe' go`.
+
+## Legacy C++ project notes
+
+The notes below describe the raster library and standalone demo, not a separate
+website workflow.
+
 main -> testing stuff 
 REVISION:
 
@@ -7,7 +45,7 @@ REVISION:
 
 builds the cpp demo (main.cpp)
 
-make go   runs the go webserver  (right now not connected to the new stuff)
+`make go` runs the integrated Go webserver
 
 `make` `o_vsdicurl` `o_tiffinfo`, `o_tiffinfo` 
 for the old setup binaries if needed?

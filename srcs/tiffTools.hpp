@@ -6,8 +6,6 @@
 #include "VecPairUtils.hpp"
 #include "tiffFileUtils.hpp"
 
-#include <print>
-
 #include "wtool/wPrintTool.hpp"
 
 namespace tiffTools {
@@ -22,6 +20,5 @@ namespace tiffTools {
     detail::activeConfig()=opts;
     detail::ensureGDALInitialized();
     detail::setCPLSetConfigOptions();
-    std::print(" config: {} and {}\n", detail::activeConfig().tiffCache, detail::activeConfig().tiffOutCache);
   }
 }

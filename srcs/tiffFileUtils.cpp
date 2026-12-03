@@ -2,7 +2,7 @@
 #include <cstddef>
 #include <ranges>
 #include <map>
-#include <print>
+#include <cstdio>
 // [[nodiscard]] constexpr auto&& tiffBandGroup::operator[](this Self&& self, HLS band) noexcept {
 //   // forward used as part of the library auto&& where we dont know if its an l or r value incoming
 //   // paths_ is an array, std:: underlying where HLS is an underlying size_t initialized to the COUNT in the enum, so they match size
@@ -40,13 +40,13 @@ namespace tiffTools::fileUtils{
             it->second.date = std::chrono::year_month_day{parsedDays};
           }
         }
-        it->second[*band] = entry.path();
+        it->second[*band] = entry.path().string();
       }
     } catch (const std::filesystem::filesystem_error& e) {
-      std::print(stderr, "Major Filesystem walk error! {}", e.what());
+      std::fprintf(stderr, "Major filesystem walk error: %s\n", e.what());
     }
     if (groupMap.empty()) {
-      std::print(stderr, "No TIFFs found.");
+      std::fputs("No TIFFs found.\n", stderr);
       return {};
     }
     // move to vec lvalue rvalue
@@ -63,7 +63,8 @@ namespace tiffTools::fileUtils{
   std::optional<fileInfo> int_splitTitleADV(std::string_view title){
 
 #if defined(DEBUG_EXTENDED) 
-    std::print("splitting  for band- {}: \n",title);
+    std::fprintf(stdout, "splitting for band %.*s\n",
+                 static_cast<int>(title.size()), title.data());
 #endif
     const auto pos = title.rfind("HLS.");
     if (pos == std::string_view::npos) {
@@ -83,7 +84,7 @@ namespace tiffTools::fileUtils{
           .bandEnum = parseHLSBand(tokens[2])
       };  
     } catch (const std::exception& e) {
-      std::print(stderr, "error in title parsing, of {}", e.what());
+      std::fprintf(stderr, "error in title parsing: %s\n", e.what());
       return std::nullopt;
     }
 
@@ -91,7 +92,8 @@ namespace tiffTools::fileUtils{
 
   std::optional<fileInfo> int_splitTitle(std::string_view title){
 #if defined(DEBUG_EXTENDED) 
-    std::print("splitting - {}: \n",title);
+    std::fprintf(stdout, "splitting %.*s\n",
+                 static_cast<int>(title.size()), title.data());
 #endif
     //HLS.S30.T18STJ.2026111T155711.v2.0.B02.tif
     std::string filename = std::filesystem::path(title).filename().string(); 
@@ -102,7 +104,7 @@ namespace tiffTools::fileUtils{
     try{
 #if defined(DEBUG_EXTENDED)
       for (auto [idx, tok] : std::views::enumerate(tokens)) {
-        std::print("{}: {}\n", idx, tok);
+        std::fprintf(stdout, "%zu: %s\n", static_cast<std::size_t>(idx), tok.c_str());
       } 
 #endif
       return fileInfo {
@@ -113,7 +115,7 @@ namespace tiffTools::fileUtils{
       };  
     } catch (const std::exception& e) {
 #if defined(DEBUG_EXTENDED) 
-      std::print(stderr, "error in title parsing, of {}", e.what());
+      std::fprintf(stderr, "error in title parsing: %s\n", e.what());
 #endif
       return std::nullopt;
     }

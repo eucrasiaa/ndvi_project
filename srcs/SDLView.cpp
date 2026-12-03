@@ -1,5 +1,6 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_video.h>
+#include <cstdio>
 #include <type_traits>
 #include "SDLView.hpp"
 namespace tiffTools::SDL{
@@ -36,7 +37,7 @@ namespace tiffTools::SDL{
   template <typename T>
     void open(std::span<const Raster<T>> rasters, Mode mode){
       if (rasters.empty()) {
-        std::print(stderr,"no rasters passed size?\n");
+        std::fputs("no rasters passed size?\n", stderr);
         return;
       }
 
@@ -50,18 +51,18 @@ namespace tiffTools::SDL{
 
       const auto status = rasters.size() <=> expected;
       if (status == std::strong_ordering::less) {
-        std::println(stderr, "Error!! expected at least {} rasters: got {}", expected, rasters.size());
+        std::fprintf(stderr, "Error!! expected at least %zu rasters: got %zu\n", expected, rasters.size());
         return;
       }
       if (status == std::strong_ordering::greater) {
-        std::println(stderr, "Warning!! expected {} rasters, got {}: continuuing..", expected, rasters.size());
+        std::fprintf(stderr, "Warning!! expected %zu rasters, got %zu: continuuing..\n", expected, rasters.size());
       }
       ensureSDLInitalized();
       int width = rasters[0].width;
       int height = rasters[0].height; 
 
       if(width>1000 && height>1000){
-        std::print(stderr,"no scaling implemented :<  too big sorry \n");
+        std::fputs("no scaling implemented :<  too big sorry \n", stderr);
         return;
       } 
       constexpr int TARGET_MAX_DIM = 1000;
@@ -75,7 +76,7 @@ namespace tiffTools::SDL{
           return r.width == width && r.height == height;
           });
       if(!allSameSize){
-        std::print(stderr,"passed rasters dont all have same size?\n");
+            std::fputs("passed rasters dont all have same size?\n", stderr);
         return;
       }
 

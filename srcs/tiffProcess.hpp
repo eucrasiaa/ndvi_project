@@ -1,6 +1,7 @@
 #pragma once 
 #include "tiffIO.hpp"
 #include <optional>
+#include <cstdio>
 namespace tiffTools{
 
   namespace detail{
@@ -39,14 +40,14 @@ namespace tiffTools{
   [[nodiscard]] std::optional<Raster<float>> normalizedDiff(const Raster<T>& a, const Raster<T>& b, const Raster<uint8_t>* fmask = nullptr) {
     if (!fmask) {
       if (!a.areCompatible(b)) {
-        std::print(stderr, "incompatible for normalizedDiff\n");
+        std::fputs("Incompatible rasters for normalized difference.\n", stderr);
         return std::nullopt;
       }
       return detail::normalizedDiffImpl_nomask(a, b);
     }
 
     if (!a.areCompatible(b, *fmask)) {
-      std::print(stderr, "incompatible for normalizedDiff\n");
+      std::fputs("Incompatible rasters for normalized difference.\n", stderr);
       return std::nullopt;
     }
     std::span<const uint8_t> mask_span{fmask->data};

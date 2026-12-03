@@ -4,7 +4,8 @@
 #include "tiffProcess.hpp"
 #include "tiffIO.hpp"
 #include "tests.hpp"
-#include <print>
+#include <format>
+#include <iostream>
 
 
 int main (int argc, char *argv[]) {
@@ -23,7 +24,7 @@ int main (int argc, char *argv[]) {
   // auto band2 = readWindow<int16_t>("/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18SUJ.2019091T154819.v2.0/HLS.S30.T18SUJ.2019091T154819.v2.0.B08.tif", vecpair );
   // auto bandfmask = readWindow<uint8_t>("/vsicurl/https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/HLSS30.020/HLS.S30.T18SUJ.2019091T154819.v2.0/HLS.S30.T18SUJ.2019091T154819.v2.0.Fmask.tif", vecpair );
 if (!band1 || !band2 || !bandfmask) { 
-  std::print(stderr, "FAILURE: {} or {} or {}\n", band1.error_or("OK"), band2.error_or("OK"), bandfmask.error_or("OK"));
+  std::cerr << std::format("FAILURE: {} or {} or {}\n", band1.error_or("OK"), band2.error_or("OK"), bandfmask.error_or("OK"));
   return 1;
 }
 
@@ -36,8 +37,8 @@ auto resM = tiffTools::normalizedDiff(*band1, *band2, &*bandfmask);
   if(!diffA || !resM) { fputs("fuck you die\n", stderr); return 1;}
 
   // std::print(" out: {}\n", res.value());
-  std::print(" out: {}\n", diffA.value());
-  std::print(" out: {}\n", resM.value());
+  std::cout << std::format(" out: {}\n", diffA.value());
+  std::cout << std::format(" out: {}\n", resM.value());
   // auto validCount = std::ranges::count_if(band1->data, [](int16_t v) { return v != -9999; });
   // std::println("Valid pixels: {} / {}", validCount, band1->data.size());
 

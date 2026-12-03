@@ -23,6 +23,7 @@ webPoC/*.txt
 build/
 d_cache/
 new_cache/ 
+out_cache/
 
 .apikey.txt
 
