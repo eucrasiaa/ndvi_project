@@ -13,10 +13,16 @@ namespace tiffTools{
         float val_b = static_cast<float>(b.data[i]);
         float sum = val_a + val_b;
         float diff = val_a - val_b;
-        bool is_invalid = mask::isMasked(fmaskData[i]) || (a.data[i] == GDALNULLVAL) || (b.data[i] == GDALNULLVAL) || (sum == 0.0f);
-        float ndvi = diff / sum;
+        // bool is_invalid = mask::isMasked(fmaskData[i]) || (a.data[i] == GDALNULLVAL) || (b.data[i] == GDALNULLVAL) || (sum == 0.0f);
+        bool is_invalid = mask::isMasked(fmaskData[i]) || Raster<T>::isNoData(a.data[i], a.nodata) || Raster<T>::isNoData(b.data[i], b.nodata) || (sum==0.0f);
+        
+        float ndvi = std::clamp(diff / sum, -1.0f, 1.0f);
+        // float ndvi = diff / sum;
         out.data[i] = is_invalid ? GDALNULLVAL_f : ndvi;
       }
+
+      out.nodata = GDALNULLVAL_f; 
+      out.bandEnum = std::nullopt;
       return out;
       // for (size_t i = 0; i < fmaskData.size(); ++i) {
       //   if (mask::isMasked(fmaskData[i]) || a[i] == GDALNULLVAL || b[i] == GDALNULLVAL || (a[i] + b[i]) == 0) {  
@@ -38,10 +44,16 @@ namespace tiffTools{
         float val_b = static_cast<float>(b.data[i]);
         float sum = val_a + val_b;
         float diff = val_a - val_b;
-        bool is_invalid = (a.data[i] == GDALNULLVAL) || (b.data[i] == GDALNULLVAL) || (sum == 0.0f);
-        float ndvi = diff / sum;
+        // bool is_invalid = (a.data[i] == GDALNULLVAL) || (b.data[i] == GDALNULLVAL) || (sum == 0.0f);
+        
+        bool is_invalid = Raster<T>::isNoData(a.data[i], a.nodata) || Raster<T>::isNoData(b.data[i], b.nodata) || (sum==0.0f);
+        // float ndvi = diff / sum;
+        float ndvi = std::clamp(diff / sum, -1.0f, 1.0f);
         out.data[i] = is_invalid ? GDALNULLVAL_f : ndvi;
       }
+
+      out.nodata = GDALNULLVAL_f; 
+      out.bandEnum = std::nullopt;
       return out;
     }
 

@@ -51,6 +51,6 @@ namespace tiffTools::fileUtils{
       default: return "ERR!!!!!";
     }
   }
-  std::vector<tiffBandGroup> buildDirData(const std::filesystem::path& cacheDirALT= tiffTools::detail::activeConfig().tiffCache);
+  std::vector<tiffBandGroup> buildDirData(std::optional<std::filesystem::path> cacheDir = std::nullopt);
 
 } // namespace

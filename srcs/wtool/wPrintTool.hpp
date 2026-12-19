@@ -13,12 +13,9 @@
   #define ANSI_IS_CXX17 1
   #include <string_view>
   #include <charconv>
-  #include <type_traits>
-  #include <utility>
   #define ANSI_STR_TYPE constexpr std::string_view
-  #if defined(__has_include) && __has_include(<format>)
-    #include <format>
-    #include <string>
+  #if defined(__has_include) && __has_include(<print>)
+    #include <print>
   #endif
 #else
   #define ANSI_STR_TYPE constexpr const char*
@@ -93,25 +90,21 @@ namespace term {
 // #if defined(ANSI_IS_CXX17) && !defined(ANSI_USE_CONST_CHAR)
 #if ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || (__cplusplus >= 201703L)) && !defined(ANSI_USE_CONST_CHAR)
 
-#if defined(__cpp_lib_format)
-    template <typename... Args>
-    inline void print_fmt(std::format_string<Args...> fmt, Args&&... args) {
-        const std::string rendered = std::format(fmt, std::forward<Args>(args)...);
-        std::fwrite(rendered.data(), sizeof(char), rendered.size(), stdout);
-    }
-
+#if defined(__cpp_lib_print)
     template <typename... Args>
     inline void println(std::format_string<Args...> fmt, Args&&... args) {
-        print_fmt(fmt, std::forward<Args>(args)...);
-        std::fputc('\n', stdout);
+        std::println(fmt, std::forward<Args>(args)...);
     }
 
     template <typename... Args>
+    inline void print_fmt(std::format_string<Args...> fmt, Args&&... args) {
+        std::print(fmt, std::forward<Args>(args)...);
+    }
+    template <typename... Args>
       inline void println_color(std::string_view color, std::format_string<Args...> fmt, Args&&... args) {
-        std::fwrite(color.data(), sizeof(char), color.size(), stdout);
-        print_fmt(fmt, std::forward<Args>(args)...);
-        std::fwrite(format::RESET.data(), sizeof(char), format::RESET.size(), stdout);
-        std::fputc('\n', stdout);
+        std::print("{}", color);
+        std::print(fmt, std::forward<Args>(args)...);
+        std::println("{}", format::RESET);
       }
 #endif
 

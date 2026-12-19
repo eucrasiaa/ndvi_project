@@ -9,6 +9,8 @@
 #include "VecPair.hpp"
 #include "tiffBandGroup.hpp"
 #include "tiffFileUtils.hpp"
+#include "tiffBandUtils.hpp"
+#include "tiffTools.hpp"
 
 namespace tiffTools{
   template <typename T>
@@ -36,7 +38,7 @@ namespace tiffTools{
       else if constexpr (std::same_as<T, double>)    return GDT_Float64;
       else static_assert(false, "Unsupported pixel type for GDALDataType");
     }
-}
+}// tifftools
 
 // template <typename T, typename... AllowedTypes>
 // concept OneOf = (std::same_as<T, AllowedTypes> || ...);
@@ -56,8 +58,8 @@ struct Raster {
     return width > 0 && height > 0 && data.size() == static_cast<size_t>(width) * height;
   }
 
-  
-  bool isNoData(T val, std::optional<double> nd) { 
+  // doesnt need to be exclusively member only -> see histo use
+  static bool isNoData(T val, std::optional<double> nd) { 
     if (!nd) return false;  
     if constexpr (std::floating_point<T>) {  
       if (std::isnan(*nd)) return std::isnan(val);  
@@ -66,18 +68,26 @@ struct Raster {
   };
   
   Raster<T>& operator-=(const Raster<T>& rhs) {
-    if (!nodata) nodata=rhs.nodata;
-    const T outNoData = static_cast<T>(nodata.value_or(0.0));
 
-    // 2. Transform in-place
+    if (!areCompatible(rhs)) {
+      throw std::invalid_argument("Incompatible rasters in operator-=");
+    }
+    // if (!nodata) nodata=rhs.nodata;
+    // const T outNoData = static_cast<T>(nodata.value_or(0.0));
+    const auto lhsNoData = this->nodata;
+    if (!this->nodata) {
+        this->nodata = rhs.nodata;
+    }
+
+    const T outNoData = static_cast<T>(this->nodata.value_or(0.0));
     for (std::size_t i = 0; i < data.size(); ++i) {
-        if (isNoData(data[i], nodata) || isNoData(rhs.data[i], rhs.nodata)) {
-            data[i] = outNoData;
-        } else if constexpr (std::unsigned_integral<T>) {
-            data[i] = (data[i] > rhs.data[i]) ? (data[i] - rhs.data[i]) : T{0};
-        } else {
-            data[i] -= rhs.data[i];
-        }
+      if (isNoData(data[i], lhsNoData) || isNoData(rhs.data[i], rhs.nodata)) {
+        data[i] = outNoData;
+      } else if constexpr (std::unsigned_integral<T>) {
+        data[i] = (data[i] > rhs.data[i]) ? (data[i] - rhs.data[i]) : T{0};
+      } else {
+        data[i] -= rhs.data[i];
+      }
     }
     return *this;
 }
@@ -195,3 +205,120 @@ std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const Vec
 
 template <tiffTools::GDALPixelType T>
 std::expected<Raster<T>, std::string> readWindow(std::string_view uri, const VecPair& areaOfInterest, HLS band);
+
+namespace tiffTools {
+  template <GDALPixelType T>
+  [[nodiscard]] std::expected<void, std::string>
+  writeGeoTiff(const std::filesystem::path &outPath, const Raster<T> &r) {
+    tiffTools::init();
+    if(!r.isValid())
+      return std::unexpected("cant write invalid Raster");
+
+    GDALDriver *drv = GetGDALDriverManager()->GetDriverByName("GTiff");
+    if(!drv)
+      return std::unexpected("geotif driver unavailable?");
+
+    char **opts = nullptr;
+    opts = CSLSetNameValue(opts, "TILED", "YES");
+    opts = CSLSetNameValue(opts, "COMPRESS", "DEFLATE");
+
+    GDALDatasetUniquePtr ds(drv->Create(
+        outPath.string().c_str(), r.width, r.height, 1, gdalType<T>(), opts
+    ));
+    CSLDestroy(opts);
+    if(!ds)
+      return std::unexpected(
+          std::string("Create failed: ") + CPLGetLastErrorMsg()
+      );
+
+    auto gt = r.geoTransform; // GDAL SetGeoTransform takes non-const double*
+    ds->SetGeoTransform(gt.data());
+    if(!r.crsWkt.empty())
+      ds->SetProjection(r.crsWkt.c_str());
+
+    GDALRasterBand *band = ds->GetRasterBand(1);
+    if(r.nodata)
+      band->SetNoDataValue(*r.nodata);
+
+    CPLErr err = band->RasterIO(
+        GF_Write, 0, 0, r.width, r.height, const_cast<T *>(r.data.data()),
+        r.width, r.height, gdalType<T>(), 0, 0
+    );
+    if(err != CE_None) {
+      return std::unexpected(
+          std::string("RasterIO write failed: ") + CPLGetLastErrorMsg()
+      );
+    }
+    return {};
+  }
+
+  [[nodiscard]] inline std::expected<void, std::string> writeRGBGeoTiff(
+      const std::filesystem::path &outPath, const Raster<uint8_t> &red,
+      const Raster<uint8_t> &green, const Raster<uint8_t> &blue
+  ) {
+    tiffTools::init();
+    if(!red.isValid() || !red.areCompatible(green, blue)) {
+      return std::unexpected(
+          "RGB rasters are invalid or have mismatched dimensions"
+      );
+    }
+
+    GDALDriver *drv = GetGDALDriverManager()->GetDriverByName("GTiff");
+    if(!drv)
+      return std::unexpected("GTiff driver unavailable");
+
+    char **opts = nullptr;
+    opts = CSLSetNameValue(opts, "TILED", "YES");
+    opts = CSLSetNameValue(opts, "COMPRESS", "DEFLATE");
+    opts = CSLSetNameValue(opts, "PHOTOMETRIC", "RGB");
+
+    GDALDatasetUniquePtr ds(drv->Create(
+        outPath.string().c_str(), red.width, red.height, 3, GDT_Byte, opts
+    ));
+    CSLDestroy(opts);
+    if(!ds)
+      return std::unexpected(
+          std::string("Create RGB failed: ") + CPLGetLastErrorMsg()
+      );
+
+    auto gt = red.geoTransform;
+    ds->SetGeoTransform(gt.data());
+    if(!red.crsWkt.empty())
+      ds->SetProjection(red.crsWkt.c_str());
+
+    const std::array<const Raster<uint8_t> *, 3> channels{&red, &green, &blue};
+    constexpr std::array<GDALColorInterp, 3> interps{
+        GCI_RedBand, GCI_GreenBand, GCI_BlueBand
+    };
+
+    for(int i = 0; i < 3; ++i) {
+      GDALRasterBand *band = ds->GetRasterBand(i + 1);
+      band->SetColorInterpretation(interps[i]);
+      if(channels[i]->nodata)
+        band->SetNoDataValue(*channels[i]->nodata);
+
+      CPLErr err = band->RasterIO(
+          GF_Write, 0, 0, red.width, red.height,
+          const_cast<uint8_t *>(channels[i]->data.data()), red.width,
+          red.height, GDT_Byte, 0, 0
+      );
+      if(err != CE_None) {
+        return std::unexpected(
+            std::string("RGB RasterIO write failed: ") + CPLGetLastErrorMsg()
+        );
+      }
+    }
+    return {};
+  }
+} // namespace tiffTools
+
+namespace tiffTools{
+
+  namespace detail{
+  }//detail 
+   
+
+
+
+
+}//tifftools

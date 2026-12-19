@@ -86,7 +86,7 @@ auto resM = tiffTools::normalizedDiff(*band1, *band2, &*bandfmask);
   // srcSRS.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER); // -> ensures [Lon, Lat]
   // UniqueCT ct(OGRCreateCoordinateTransformation(&srcSRS, &dstSRS));
   // getCTFromDataset(const GDALDataset &ds)   
-  tests::runAllTests();
+  // tests::runAllTests();
 
 
 

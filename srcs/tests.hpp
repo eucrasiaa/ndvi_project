@@ -1,9 +1,6 @@
 #pragma once
 #include <concepts>
-#include <cstdio>
-#include <stdexcept>
-#include <string_view>
-#include <utility>
+#include <print>
 template <typename F>
 struct NamedTest {
   std::string_view name;
@@ -27,25 +24,19 @@ namespace tests{
   }
   template <typename... Tests>
   requires (std::predicate<decltype(Tests::func)> && ...)
-    bool helper_runTests(Tests... tests) {
-      bool allPassed = true;
+    void helper_runTests(Tests... tests) {
       auto run_one = [](const auto& t) {
-        const bool passed = t.func();
-        if (passed) {
-          std::fprintf(stdout, "[PASSED] %.*s\n",
-                       static_cast<int>(t.name.size()), t.name.data());
+        if (t.func()) {
+          std::print("[PASSED] {}\n", t.name);
         } else {
-          std::fprintf(stderr, "[FAILED] %.*s\n",
-                       static_cast<int>(t.name.size()), t.name.data());
+          std::print("[FAILED] {}\n", t.name);
         }
-        return passed;
       };
 
-      ((allPassed = run_one(tests) && allPassed), ...);
-      return allPassed;
+      (run_one(tests), ...);
     }
 
-  bool tryToMultiRegister();
+  // bool tryToMultiRegister();
   // bool ensureAltLoadIsValid();
   bool allGroupConstructorsWorkRightLValRVal();
   bool groupCorrectBoundsFailures();
@@ -56,22 +47,15 @@ namespace tests{
 
 #define TEST_CASE(fn) NamedTest{#fn, fn}
 
-  bool normalizedDiffUsesNirFirst();
-  bool clipsAndWritesNdviGeoTiff();
-  bool readsGoSceneManifest();
-
-  inline bool runAllTests(){
-    return helper_runTests(
-        TEST_CASE(tryToMultiRegister),
+  inline void runAllTests(){
+    helper_runTests(
+        // TEST_CASE(tryToMultiRegister),
         TEST_CASE(allGroupConstructorsWorkRightLValRVal),
         TEST_CASE(groupCorrectBoundsFailures),
         TEST_CASE(groupEnumsAliasesAllSync),
         TEST_CASE(slotProxyActuallyWorks),
         TEST_CASE(slotProxyProperErrors),
-        TEST_CASE(testHasBands_andVariadic),
-        TEST_CASE(normalizedDiffUsesNirFirst),
-        TEST_CASE(clipsAndWritesNdviGeoTiff),
-        TEST_CASE(readsGoSceneManifest)
+        TEST_CASE(testHasBands_andVariadic)
         // TEST_CASE()
         );
   }

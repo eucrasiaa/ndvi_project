@@ -1,6 +1,5 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_video.h>
-#include <cstdio>
 #include <type_traits>
 #include "SDLView.hpp"
 namespace tiffTools::SDL{
@@ -37,7 +36,7 @@ namespace tiffTools::SDL{
   template <typename T>
     void open(std::span<const Raster<T>> rasters, Mode mode){
       if (rasters.empty()) {
-        std::fputs("no rasters passed size?\n", stderr);
+        std::print(stderr,"no rasters passed size?\n");
         return;
       }
 
@@ -51,18 +50,18 @@ namespace tiffTools::SDL{
 
       const auto status = rasters.size() <=> expected;
       if (status == std::strong_ordering::less) {
-        std::fprintf(stderr, "Error!! expected at least %zu rasters: got %zu\n", expected, rasters.size());
+        std::println(stderr, "Error!! expected at least {} rasters: got {}", expected, rasters.size());
         return;
       }
       if (status == std::strong_ordering::greater) {
-        std::fprintf(stderr, "Warning!! expected %zu rasters, got %zu: continuuing..\n", expected, rasters.size());
+        std::println(stderr, "Warning!! expected {} rasters, got {}: continuuing..", expected, rasters.size());
       }
       ensureSDLInitalized();
       int width = rasters[0].width;
       int height = rasters[0].height; 
 
       if(width>1000 && height>1000){
-        std::fputs("no scaling implemented :<  too big sorry \n", stderr);
+        std::print(stderr,"no scaling implemented :<  too big sorry \n");
         return;
       } 
       constexpr int TARGET_MAX_DIM = 1000;
@@ -76,7 +75,7 @@ namespace tiffTools::SDL{
           return r.width == width && r.height == height;
           });
       if(!allSameSize){
-            std::fputs("passed rasters dont all have same size?\n", stderr);
+        std::print(stderr,"passed rasters dont all have same size?\n");
         return;
       }
 
@@ -119,23 +118,49 @@ namespace tiffTools::SDL{
           break;
         case Mode::RGB:
           {
-            int rMax = std::ranges::max(rasters[0].data);
-            int gMax = std::ranges::max(rasters[1].data);
-            int bMax = std::ranges::max(rasters[2].data);
+            auto to_byte = [](T val, T minV, T maxV) -> uint8_t {
+              T nodata = std::numeric_limits<T>::lowest();
+              if (val == T{nodata} || maxV <= minV) return 0;
+              double norm = (static_cast<double>(val) - static_cast<double>(minV)) /
+                (static_cast<double>(maxV) - static_cast<double>(minV));
+              return static_cast<uint8_t>(std::clamp(norm * 255.0 + 0.5, 0.0, 255.0));
+            };
+
+            auto [rMin, rMax] = std::ranges::minmax(rasters[0].data);
+            auto [gMin, gMax] = std::ranges::minmax(rasters[1].data);
+            auto [bMin, bMax] = std::ranges::minmax(rasters[2].data);
+
+            std::println("RGB ranges -> R:[{}, {}] G:[{}, {}] B:[{}, {}]", rMin, rMax, gMin, gMax, bMin, bMax);
+
             for (int y = 0; y < height; ++y) {
               for (int x = 0; x < width; ++x) {
                 size_t srcIdx = static_cast<size_t>(y) * width + x;
-                // expect passed in R -> G -> B
-                uint8_t b =  map_to_byte( rasters[2].data[srcIdx], bMax);
-                uint8_t g =  map_to_byte( rasters[1].data[srcIdx], gMax);
-                uint8_t r =  map_to_byte( rasters[0].data[srcIdx], rMax);
-                // uint8_t g =  map_to_byte(b3.intVec[srcIdx], b3max);
-                // uint8_t r =  map_to_byte(b4.intVec[srcIdx], b4max);
-                pixels[y * width + x] = (255 << 24) | (r << 16) | (g << 8) | b;
+                uint32_t r = to_byte(rasters[0].data[srcIdx], rMin, rMax);
+                uint32_t g = to_byte(rasters[1].data[srcIdx], gMin, gMax);
+                uint32_t b = to_byte(rasters[2].data[srcIdx], bMin, bMax);
+                pixels[y * width + x] = (255u << 24) | (r << 16) | (g << 8) | b;
               }
             }
           }
           break;
+          // {
+          //   int rMax = std::ranges::max(rasters[0].data);
+          //   int gMax = std::ranges::max(rasters[1].data);
+          //   int bMax = std::ranges::max(rasters[2].data);
+          //   for (int y = 0; y < height; ++y) {
+          //     for (int x = 0; x < width; ++x) {
+          //       size_t srcIdx = static_cast<size_t>(y) * width + x;
+          //       // expect passed in R -> G -> B
+          //       uint8_t b =  map_to_byte( rasters[2].data[srcIdx], bMax);
+          //       uint8_t g =  map_to_byte( rasters[1].data[srcIdx], gMax);
+          //       uint8_t r =  map_to_byte( rasters[0].data[srcIdx], rMax);
+          //       // uint8_t g =  map_to_byte(b3.intVec[srcIdx], b3max);
+          //       // uint8_t r =  map_to_byte(b4.intVec[srcIdx], b4max);
+          //       pixels[y * width + x] = (255 << 24) | (r << 16) | (g << 8) | b;
+          //     }
+          //   }
+          // }
+          // break;
       }//switch end
  
       int pitch = width * sizeof(uint32_t);

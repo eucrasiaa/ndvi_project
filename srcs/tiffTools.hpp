@@ -6,6 +6,8 @@
 #include "VecPairUtils.hpp"
 #include "tiffFileUtils.hpp"
 
+#include <print>
+
 #include "wtool/wPrintTool.hpp"
 
 namespace tiffTools {
@@ -16,9 +18,21 @@ namespace tiffTools {
   inline constexpr bool isDbg = false;
 #endif
 
-  inline void init(const tiffToolConfigs& opts = tiffToolConfigs()) { 
-    detail::activeConfig()=opts;
-    detail::ensureGDALInitialized();
-    detail::setCPLSetConfigOptions();
+
+  //PIUIBLIC ENTRANCE 1
+  inline void init() { detail::ensureInitialized(std::nullopt); }
+  // PUBLIC ENTERANCE 2
+  inline void init(tiffToolConfigs opts) {
+    detail::ensureInitialized(std::move(opts));
   }
+
+  // inline void init(const tiffToolConfigs& opts = tiffToolConfigs()) { 
+  //   // detail::activeMutableConfig()=opts;
+  //   // detail::initOnce();
+  //   // detail::setCPLSetConfigOptions();
+  // inline void init(tiffToolConfigs opts) {
+  //   detail::ensureInitialized(std::move(opts));
+  // }
+  //   std::print(" config: {} and {}\n", detail::configValue().tiffCache, detail::configValue().tiffOutCache);
+  // }
 }

@@ -34,10 +34,12 @@ namespace tiffTools{
   // // THAST WHAT WE RETURN!!
   std::expected<pixelWindow, std::string_view> computePixelWindow(const GDALDataset& ds, const VecPair& areaOfInterest){
 
+    #ifdef DEBUG_EXTENDED
     if constexpr (isDbg){
       term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: Input:\n {:m}\n", areaOfInterest);
     }
-    
+    #endif
+
     //one day...
     // auto outVecs = getCTFromDataset(ds).and_then(
     //     [&areaOfInterest](auto&& ctExptd)-> std::expected<VecPair, std::string_view>{
@@ -100,9 +102,11 @@ namespace tiffTools{
 
 
 
+    #ifdef DEBUG_EXTENDED
     if constexpr (isDbg){
       term::println_color(term::fg::YELLOW, "[DBG] computePixelWindow: AoIConverted:\n {:m}\n", AoIConverted);
     }
+#endif
     int rasterXSize = ds.GetRasterXSize();
     int rasterYSize = ds.GetRasterYSize();
 
@@ -121,6 +125,7 @@ namespace tiffTools{
     int windowHeight = maxRow - minRow;
 
 
+    #ifdef DEBUG_EXTENDED
     if constexpr (isDbg){
       term::println_color( term::fg::YELLOW,
           "[DBG] computePixelWindow:\n"
@@ -131,6 +136,7 @@ namespace tiffTools{
           rasterXSize, rasterYSize, rawMinCol, rawMaxCol, rawMinRow, rawMaxRow, minCol, maxCol, minRow, maxRow, windowWidth, windowHeight);
 
     }
+    #endif
     if (windowWidth <= 0 || windowHeight <= 0) {
       return std::unexpected("Area Of Interest does not overlap tile");
     }

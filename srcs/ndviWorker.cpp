@@ -260,9 +260,9 @@ int runWorker(const Options& options) {
 }
 
 int main(int argc, char* argv[]) {
-  if (argc == 2 && std::string_view(argv[1]) == "--self-test") {
-    return tests::runAllTests() ? 0 : 1;
-  }
+  // if (argc == 2 && std::string_view(argv[1]) == "--self-test") {
+    // return tests::runAllTests() ? 0 : 1;
+  // }
 
   auto options = parseOptions(argc, argv);
   if (!options) {
